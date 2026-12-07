@@ -1,0 +1,1825 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>智检安车 · 运维决策小助手</title>
+<style>:root{
+  --bg:#050b18; --bg2:#081226; --panel:rgba(16,31,58,.96); --panel2:rgba(20,40,74,.88);
+  --line:rgba(120,180,255,.16); --line2:rgba(120,180,255,.28);
+  --cyan:#38e1ff; --blue:#4c8bff; --amber:#ffc447; --orange:#ff8a3d; --red:#ff4d6a; --green:#2ee6a8;
+  --txt:#eef5ff; --mid:#a9bcd9; --dim:#7f93b3;
+  --r:16px; --shadow:0 18px 50px rgba(0,0,0,.45);
+  --mono:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  overflow-x:hidden;
+  background:radial-gradient(1200px 700px at 15% -10%,#0b2a52 0%,transparent 55%),
+             radial-gradient(900px 600px at 90% 0%,#0a2440 0%,transparent 50%),
+             linear-gradient(180deg,#050b18,#060d1c 60%,#04080f);
+  color:var(--txt); min-height:100vh;
+  font:14px/1.6 "PingFang SC","Microsoft YaHei","HarmonyOS Sans SC",-apple-system,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.bg-grid{position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:linear-gradient(rgba(80,150,255,.05) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(80,150,255,.05) 1px,transparent 1px);
+  background-size:44px 44px;
+  pointer-events:none;
+}
+/* ---------- header ---------- */
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:26px;
+  padding:14px 26px;border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(6,14,28,.96),rgba(6,14,28,.78));
+  backdrop-filter:blur(14px)}
+.brand{display:flex;align-items:center;gap:12px;min-width:330px}
+.logo{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:22px;font-weight:800;
+  color:#041019;background:linear-gradient(140deg,#7ef0ff,#3aa8ff 55%,#2e6bff);
+  box-shadow:0 0 0 1px rgba(126,240,255,.35),0 8px 26px rgba(46,150,255,.45)}
+.brand-txt h1{margin:0;font-size:19px;letter-spacing:.06em;font-weight:800}
+.brand-txt h1 .dot{color:var(--cyan);margin:0 2px}
+.brand-txt p{margin:2px 0 0;font-size:11.5px;color:var(--mid);letter-spacing:.08em}
+.tabs{display:flex;gap:6px;margin-left:8px;flex-wrap:wrap}
+.tabs button{appearance:none;border:1px solid transparent;background:transparent;color:var(--mid);
+  padding:9px 16px;border-radius:11px;font-size:13.5px;cursor:pointer;transition:.18s;font-weight:600;
+  display:flex;align-items:center;gap:7px;font-family:inherit}
+.tabs button i{font-style:normal;font-family:var(--mono);font-size:10.5px;color:var(--dim);
+  border:1px solid var(--line);border-radius:5px;padding:0 4px;line-height:15px}
+.tabs button:hover{color:var(--txt);background:rgba(76,139,255,.10)}
+.tabs button.on{color:#04121f;background:linear-gradient(120deg,#6fe9ff,#3d9bff);
+  box-shadow:0 8px 22px rgba(61,155,255,.35)}
+.tabs button.on i{color:#062a3d;border-color:rgba(4,18,31,.28)}
+.head-right{margin-left:auto;display:flex;gap:8px;align-items:center}
+.chip{font-size:11.5px;color:var(--mid);border:1px solid var(--line);border-radius:999px;
+  padding:5px 11px;letter-spacing:.08em;font-family:var(--mono)}
+.chip.live{color:var(--green);border-color:rgba(46,230,168,.35);background:rgba(46,230,168,.07)}
+.chip.live b{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--green);
+  margin-right:6px;box-shadow:0 0 10px var(--green);animation:pulse 1.8s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+/* ---------- layout ---------- */
+main{position:relative;z-index:1;padding:22px 26px 10px;max-width:1720px;margin:0 auto}
+.foot{position:relative;z-index:1;display:flex;justify-content:space-between;gap:18px;
+  padding:14px 26px 22px;color:var(--dim);font-size:11.5px;max-width:1720px;margin:0 auto}
+.foot-warn{color:#ffb86b}
+/* ---------- generic ---------- */
+.grid{display:grid;gap:16px}
+.card{text-align:left;background:linear-gradient(160deg,var(--panel) 0%,var(--panel2) 100%);box-shadow:var(--shadow),inset 0 1px 0 rgba(140,200,255,.10);border:1px solid var(--line);
+  border-radius:var(--r);box-shadow:var(--shadow);padding:16px 18px;position:relative;overflow:hidden}
+.card::before{content:"";position:absolute;inset:0 auto auto 0;width:100%;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(120,200,255,.5),transparent)}
+.card h3{margin:0 0 4px;font-size:15px;letter-spacing:.04em;display:flex;align-items:center;gap:9px}
+.card h3 .tag{font-size:10.5px;font-weight:600;color:var(--cyan);border:1px solid rgba(56,225,255,.3);
+  background:rgba(56,225,255,.08);padding:2px 8px;border-radius:6px;letter-spacing:.1em}
+.card .sub{color:var(--dim);font-size:12px;margin:0 0 12px}
+.hr{height:1px;background:var(--line);margin:12px 0}
+.mono{font-family:var(--mono)}
+.muted{color:var(--mid)}
+.dim{color:var(--dim)}
+.center{text-align:center}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:12.8px;border-bottom:1px dashed rgba(120,180,255,.10)}
+.kv:last-child{border-bottom:0}
+.kv b{font-weight:600;color:var(--txt);font-family:var(--mono)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;
+  font-size:11.5px;font-weight:600;border:1px solid var(--line)}
+.pill.ok{color:var(--green);border-color:rgba(46,230,168,.35);background:rgba(46,230,168,.08)}
+.pill.warn{color:var(--amber);border-color:rgba(255,196,71,.35);background:rgba(255,196,71,.08)}
+.pill.bad{color:var(--red);border-color:rgba(255,77,106,.35);background:rgba(255,77,106,.08)}
+.pill.cyan{color:var(--cyan);border-color:rgba(56,225,255,.35);background:rgba(56,225,255,.08)}
+.pill .dot2{width:6px;height:6px;border-radius:50%;background:currentColor}
+.btn{appearance:none;border:1px solid var(--line2);background:rgba(76,139,255,.12);color:var(--txt);
+  border-radius:10px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;
+  transition:.16s;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{background:rgba(76,139,255,.24);border-color:rgba(120,190,255,.5);transform:translateY(-1px)}
+.btn.primary{background:linear-gradient(120deg,#6fe9ff,#3d9bff);color:#04121f;border:0;
+  box-shadow:0 10px 26px rgba(61,155,255,.35)}
+.btn.ghost{background:transparent}
+.btn.sm{padding:6px 12px;font-size:12px;border-radius:8px}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+select,input[type=range]{font-family:inherit}
+select{appearance:none;border:1px solid var(--line2);background:#0a1730;color:var(--txt);
+  border-radius:9px;padding:8px 30px 8px 11px;font-size:13px;width:100%;cursor:pointer;
+  background-image:linear-gradient(45deg,transparent 50%,var(--mid) 50%),linear-gradient(135deg,var(--mid) 50%,transparent 50%);
+  background-position:calc(100% - 16px) 55%,calc(100% - 11px) 55%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+label.f{display:block;font-size:11.5px;color:var(--mid);margin:10px 0 5px;letter-spacing:.06em}
+input[type=range]{-webkit-appearance:none;width:100%;height:22px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;
+  background:linear-gradient(90deg,var(--cyan),var(--blue))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+  background:#eaf6ff;border:2px solid var(--cyan);margin-top:-6px;box-shadow:0 0 12px rgba(56,225,255,.7)}
+input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:#2b5a9a}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#eaf6ff;border:2px solid var(--cyan)}
+.rangeline{display:flex;justify-content:space-between;font-size:10.5px;color:var(--dim);font-family:var(--mono)}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:rgba(9,20,38,.6);cursor:pointer}
+.switch .lab{font-size:12.5px}
+.switch .track{width:38px;height:20px;border-radius:999px;background:#22314a;position:relative;transition:.2s;flex:none}
+.switch .track::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;
+  background:#8ba3c4;transition:.2s}
+.switch.on .track{background:linear-gradient(120deg,#6fe9ff,#3d9bff)}
+.switch.on .track::after{left:20px;background:#05121f}
+/* ---------- hero (home) ---------- */
+.hero{display:grid;grid-template-columns:1.35fr .9fr;gap:18px;margin-bottom:18px}
+.hero-main{padding:26px 28px;position:relative}
+.hero-main h2{margin:6px 0 10px;font-size:30px;line-height:1.35;letter-spacing:.02em}
+.hero-main h2 em{font-style:normal;background:linear-gradient(100deg,#8bf3ff,#4aa8ff 60%,#8f7bff);
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.hero-main p{color:var(--mid);max-width:640px;margin:0 0 18px;font-size:13.5px}
+.hero-actions{display:flex;gap:10px;flex-wrap:wrap}
+.hero-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:22px}
+.hs{border:1px solid var(--line);border-radius:12px;padding:11px 13px;background:rgba(8,18,35,.55)}
+.hs .n{font-family:var(--mono);font-size:22px;font-weight:700;color:var(--cyan);line-height:1.1}
+.hs .n small{font-size:12px;color:var(--mid);margin-left:3px}
+.hs .t{font-size:11.5px;color:var(--dim);margin-top:3px}
+.hero-side{display:grid;grid-template-rows:1fr 1fr;gap:14px}
+.side-box{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:linear-gradient(160deg,rgba(13,25,47,.9),rgba(18,34,62,.5))}
+.side-box h4{margin:0 0 8px;font-size:13.5px;color:var(--cyan);letter-spacing:.05em}
+.side-box p{margin:0;font-size:12.3px;color:var(--mid)}
+.bt-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px}
+.bt{position:relative;padding:22px 24px;display:flex;flex-direction:column;gap:12px}
+.bt .no{position:absolute;right:18px;top:10px;font-family:var(--mono);font-size:58px;font-weight:800;
+  color:rgba(90,160,255,.09);line-height:1}
+.bt h3{font-size:18px;margin:0}
+.bt .lead{color:var(--mid);font-size:13px;margin:0;min-height:40px}
+.bt .formula{font-family:var(--mono);font-size:11.5px;color:#9fe9ff;background:rgba(6,20,40,.8);
+  border:1px solid rgba(56,225,255,.18);border-radius:9px;padding:9px 12px;overflow-x:auto;white-space:nowrap}
+.bt .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.bt .nums div{background:rgba(8,18,35,.55);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.bt .nums b{display:block;font-family:var(--mono);font-size:16px;color:var(--txt)}
+.bt .nums span{font-size:10.5px;color:var(--dim)}
+.bt .go{margin-top:auto;display:flex;gap:9px;align-items:center}
+.pipeline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 16px}
+.pipeline .step{border:1px solid var(--line);background:rgba(9,20,38,.6);border-radius:9px;
+  padding:6px 11px;font-size:11.5px;color:var(--mid)}
+.pipeline .step b{color:var(--cyan);font-family:var(--mono);margin-right:5px}
+.pipeline .arr{color:var(--dim);font-size:12px}
+/* ---------- temp module ---------- */
+.tgrid{display:grid;grid-template-columns:280px minmax(0,1fr) 340px;gap:16px;align-items:start}
+.linewrap{padding:6px 4px 2px}
+svg{display:block;width:100%;height:auto;overflow:visible}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--mid);padding:6px 2px 0}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.legend i.sq{width:9px;height:9px;border-radius:2px}
+.chartbox{position:relative;overflow-x:auto;overflow-y:hidden;max-width:100%}
+.chartbox canvas{width:100%;display:block;min-width:100%}
+@media (max-width:760px){
+  .chartbox canvas{min-width:0}
+  .tbl{font-size:10.5px}
+  .tbl th,.tbl td{padding:5px 4px}
+}
+.tip{position:absolute;pointer-events:none;background:rgba(5,14,28,.96);border:1px solid var(--line2);
+  border-radius:9px;padding:7px 10px;font-size:11.5px;color:var(--txt);white-space:nowrap;
+  box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;transition:opacity .12s;z-index:5;transform:translate(-50%,-120%)}
+.tip b{color:var(--cyan);font-family:var(--mono)}
+.alarm{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:6px 0 2px}
+.alarm div{border:1px solid var(--line);border-radius:10px;padding:8px 6px;text-align:center;background:rgba(8,18,35,.5);transition:.2s}
+.alarm div .lv{font-family:var(--mono);font-size:10.5px;color:var(--dim)}
+.alarm div .nm{font-size:12px;font-weight:700;margin-top:2px}
+.alarm div.on{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.alarm div.l1.on{border-color:var(--green);background:rgba(46,230,168,.12);color:var(--green)}
+.alarm div.l2.on{border-color:var(--amber);background:rgba(255,196,71,.12);color:var(--amber)}
+.alarm div.l3.on{border-color:var(--orange);background:rgba(255,138,61,.14);color:var(--orange)}
+.alarm div.l4.on{border-color:var(--red);background:rgba(255,77,106,.15);color:var(--red)}
+.alarm div.l5.on{border-color:#ff2d55;background:rgba(255,45,85,.22);color:#ff8ba0;
+  animation:pulse 1.2s infinite}
+.bignum{font-family:var(--mono);font-size:30px;font-weight:800;line-height:1.1;letter-spacing:-.02em}
+.bignum small{font-size:13px;color:var(--mid);font-weight:500;margin-left:4px}
+.scorebar{height:7px;border-radius:6px;background:#12213a;overflow:hidden;margin:7px 0 4px}
+.scorebar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--green),var(--amber) 55%,var(--red))}
+.reasons{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.reason{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var(--mid);word-break:break-word;
+  border-left:2px solid var(--line2);padding:2px 0 2px 9px}
+.reason b{color:var(--txt);font-weight:600;white-space:nowrap;flex:none}
+.tbl{width:100%;border-collapse:collapse;font-size:12px}
+.tbl th{text-align:left;color:var(--dim);font-weight:600;padding:7px 8px;border-bottom:1px solid var(--line);font-size:11px;letter-spacing:.05em}
+.tbl td{padding:6px 8px;border-bottom:1px dashed rgba(120,180,255,.10);font-family:var(--mono);font-size:11.8px}
+.tbl tr:hover td{background:rgba(76,139,255,.06)}
+.tbl td.name{font-family:inherit}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(8,18,35,.45)}
+.kpi .v{font-family:var(--mono);font-size:22px;font-weight:800;color:var(--cyan)}
+.kpi .v small{font-size:12px;color:var(--mid);font-weight:500}
+.kpi .l{font-size:11px;color:var(--dim);margin-top:2px}
+.kpi .s{font-size:10.5px;color:var(--mid);margin-top:5px}
+/* ---------- RUL module ---------- */
+.rgrid{display:grid;grid-template-columns:300px minmax(0,1fr) 350px;gap:16px;align-items:start}
+.range3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.range3 div{border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:rgba(8,18,35,.55);text-align:center}
+.range3 b{display:block;font-family:var(--mono);font-size:16px}
+.range3 span{font-size:10.5px;color:var(--dim)}
+.bars{display:flex;flex-direction:column;gap:10px;margin-top:4px}
+.bar-row .top{display:flex;justify-content:space-between;font-size:11.8px;color:var(--mid);margin-bottom:4px}
+.bar-row .top b{font-family:var(--mono);color:var(--txt)}
+.bar-track{height:22px;border-radius:6px;background:#0e1d33;position:relative;overflow:hidden}
+.bar-fill{height:100%;border-radius:6px;display:flex;align-items:center;padding-left:8px;
+  font-family:var(--mono);font-size:11px;color:#04121f;font-weight:700;transition:width .5s ease}
+.bar-fill.grey{background:linear-gradient(90deg,#4a6a92,#6d82a6)}
+.bar-fill.cyan{background:linear-gradient(90deg,#38e1ff,#3d9bff)}
+.tagrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tagrow .pill{font-size:11px}
+.delta{font-size:11.5px;color:var(--amber);font-family:var(--mono)}
+/* ---------- data module ---------- */
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;grid-auto-flow:row dense}
+.limits-table{max-height:430px;overflow:auto;border-radius:10px;border:1px solid var(--line)}
+.limits-table table{width:100%;border-collapse:collapse;font-size:12px}
+.limits-table th{position:sticky;top:0;background:#0b1a31;z-index:1;text-align:left;padding:9px 10px;
+  color:var(--dim);font-size:11px;border-bottom:1px solid var(--line);letter-spacing:.05em}
+.limits-table td{padding:8px 10px;border-bottom:1px dashed rgba(120,180,255,.1);vertical-align:top;color:var(--mid)}
+.limits-table td.no{font-family:var(--mono);color:var(--cyan);width:40px}
+.limits-table td.item{color:var(--txt);font-weight:600;width:170px}
+.limits-table td.txt{font-size:11.5px;line-height:1.55}
+.limits-table .grp{background:rgba(56,225,255,.05);color:var(--cyan);font-size:11px;letter-spacing:.12em;padding:6px 10px}
+.donutwrap{display:grid;grid-template-columns:180px 1fr;gap:16px;align-items:center}
+.dlist{display:flex;flex-direction:column;gap:8px}
+.dlist .row{display:flex;align-items:center;gap:9px;font-size:12.5px}
+.dlist .sw{width:9px;height:9px;border-radius:3px;flex:none}
+.dlist .nm{flex:1;color:var(--mid)}
+.dlist .vl{font-family:var(--mono);color:var(--txt)}
+.src{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.src .it{border:1px solid var(--line);border-radius:11px;padding:11px 13px;background:rgba(8,18,35,.45)}
+.src .it h5{margin:0 0 4px;font-size:12.8px;color:var(--cyan);display:flex;gap:6px;align-items:center}
+.src .it p{margin:0;font-size:11.5px;color:var(--dim);line-height:1.55}
+.src .it .url{font-family:var(--mono);font-size:10.5px;color:var(--blue);word-break:break-all}
+.bearing{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.bearing div{border:1px solid var(--line);border-radius:9px;padding:8px;text-align:center;background:rgba(8,18,35,.5)}
+.bearing b{display:block;font-family:var(--mono);font-size:14.5px;color:var(--cyan)}
+.bearing span{font-size:10px;color:var(--dim)}
+.prov{display:flex;flex-direction:column;gap:7px;font-size:12px}
+.prov div{display:flex;gap:9px;align-items:flex-start}
+.prov i{font-style:normal;font-family:var(--mono);color:var(--cyan);font-size:11px;border:1px solid rgba(56,225,255,.3);
+  border-radius:5px;padding:0 5px;line-height:17px;flex:none}
+.notice{border:1px solid rgba(255,196,71,.3);background:rgba(255,196,71,.07);border-radius:11px;
+  padding:11px 14px;font-size:12px;color:#ffd48a;display:flex;gap:9px;align-items:flex-start}
+.notice b{color:#ffb84d}
+.fade-in{animation:fi .35s ease both}
+@keyframes fi{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+/* ---------- responsive ---------- */
+@media (max-width:1500px){
+  .tgrid{grid-template-columns:260px minmax(0,1fr) 320px}
+  .rgrid{grid-template-columns:280px minmax(0,1fr) 330px}
+}
+@media (max-width:1280px){
+  .tgrid,.rgrid{grid-template-columns:1fr}
+  .tgrid>section,.rgrid>section{order:1}
+  .tgrid .side-left,.rgrid .side-left{order:2}
+  .tgrid .side-right,.rgrid .side-right{order:3}
+  .hero{grid-template-columns:1fr}
+  .bt-grid{grid-template-columns:1fr}
+  .dgrid{grid-template-columns:1fr}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width:760px){
+  .brand{min-width:0}.brand-txt p{display:none}
+  main{padding:14px}
+  .top{padding:10px 14px;gap:12px}
+  .tabs button{padding:7px 10px;font-size:12px}
+  .head-right{display:none}
+  .foot{flex-direction:column}
+  .hero-stats{grid-template-columns:1fr 1fr}
+  .tgrid,.rgrid{grid-template-columns:1fr}
+  .alarm{grid-template-columns:repeat(5,1fr)}
+  .src{grid-template-columns:1fr}
+  .donutwrap{grid-template-columns:1fr}
+}
+
+
+
+
+
+
+
+
+
+</style>
+</head>
+<body>
+<div class="bg-grid" aria-hidden="true"></div>
+<header class="top">
+  <div class="brand">
+    <div class="logo">智</div>
+    <div class="brand-txt">
+      <h1>智检安车<span class="dot">·</span>运维决策小助手</h1>
+      <p>世界模型系统 · 两大创新突破的可交互验证原型</p>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button data-page="home" class="on">首页</button>
+    <button data-page="temp"><i>01</i>轴温跨站预测</button>
+    <button data-page="rul"><i>02</i>剩余里程推演</button>
+    <button data-page="data"><i>03</i>数据底座</button>
+  </nav>
+  <div class="head-right">
+    <span class="chip live"><b></b>DEMO</span>
+    <span class="chip">v0.1</span>
+  </div>
+</header>
+
+<main id="view"></main>
+
+<footer class="foot">
+  <span id="foot-left">数据源：动车组运用限度(3).xls · 智检安车 PPT/PDF · XJTU-SY / CWRU 等公开数据集</span>
+  <span class="foot-warn">⚠ 演示数据由物理模型生成，仅用于展示算法流程，不可用于行车安全决策</span>
+</footer>
+
+<script>
+window.__ERRORS__ = [];
+window.addEventListener("error", function (e) {
+  window.__ERRORS__.push((e.message || "error") + " @" + (e.filename || "") + ":" + (e.lineno || ""));
+  var d = document.getElementById("fatal");
+  if (!d) { d = document.createElement("pre"); d.id = "fatal"; d.style.cssText = "position:fixed;left:0;right:0;bottom:0;max-height:40%;overflow:auto;background:#2a0b13;color:#ffb3c2;padding:12px 18px;font:12px/1.6 Consolas,monospace;z-index:9999;margin:0"; document.body.appendChild(d); }
+  d.textContent = "JS ERROR:\n" + window.__ERRORS__.join("\n");
+});
+</script>
+<script>window.__MODEL__ = {"meta":{"title":"智检安车 · 运维决策小助手","subtitle":"两大创新突破的可交互验证原型","version":"v0.1 演示版","built":"2026-12-07","warning":"演示数据由物理模型生成，用于展示算法流程与界面；不可直接用于行车安全决策。","provenance":["动车组运用限度(3).xls（2025 版，28 条）","智检安车 PPT/PDF（3886 条故障台账、102 条转向架部件故障、创新突破指标）","XJTU-SY / CWRU / NASA IMS / PRONOSTIA 公开数据集（口径与先验）"]},"line":{"name":"南京南—上海虹桥（演示段）","stations":[{"idx":0,"name":"南京南","km":0.0,"dist":0.0},{"idx":1,"name":"紫金山东","km":12.5,"dist":12.5},{"idx":2,"name":"句容","km":33.0,"dist":20.5},{"idx":3,"name":"溧水","km":50.0,"dist":17.0},{"idx":4,"name":"瓦屋山","km":62.0,"dist":12.0},{"idx":5,"name":"溧阳","km":80.0,"dist":18.0},{"idx":6,"name":"宜兴","km":100.5,"dist":20.5},{"idx":7,"name":"长兴","km":118.0,"dist":17.5},{"idx":8,"name":"湖州","km":135.0,"dist":17.0},{"idx":9,"name":"德清","km":158.0,"dist":23.0},{"idx":10,"name":"湖州西","km":172.0,"dist":14.0},{"idx":11,"name":"安吉","km":190.0,"dist":18.0},{"idx":12,"name":"广德","km":212.0,"dist":22.0},{"idx":13,"name":"郎溪","km":228.0,"dist":16.0},{"idx":14,"name":"宣城","km":245.0,"dist":17.0},{"idx":15,"name":"湾沚南","km":258.0,"dist":13.0},{"idx":16,"name":"芜湖","km":272.0,"dist":14.0},{"idx":17,"name":"芜湖北","km":286.0,"dist":14.0},{"idx":18,"name":"巢湖东","km":302.0,"dist":16.0},{"idx":19,"name":"长临河","km":318.0,"dist":16.0},{"idx":20,"name":"合肥南","km":340.0,"dist":22.0},{"idx":21,"name":"肥东","km":355.0,"dist":15.0},{"idx":22,"name":"全椒","km":378.0,"dist":23.0},{"idx":23,"name":"滁州","km":395.0,"dist":17.0},{"idx":24,"name":"南京北","km":410.0,"dist":15.0},{"idx":25,"name":"镇江","km":432.0,"dist":22.0},{"idx":26,"name":"丹阳","km":448.0,"dist":16.0},{"idx":27,"name":"常州","km":466.0,"dist":18.0},{"idx":28,"name":"无锡","km":492.0,"dist":26.0},{"idx":29,"name":"苏州","km":520.0,"dist":28.0}],"total_km":520.0,"note":"站距为演示用近似值，可按实际线路替换。"},"limits":[{"no":1,"group":"车轮踏面","item":"剥离、硌伤","apply":"2A/380A · CR400AF","text":"速度级≤250km/h：长度≤25mm 且深度≤1.5mm；速度级＞250km/h：长度≤20mm 且深度≤0.75mm","kind":"multi","unit":"mm","limit":[25,20],"warn":0.8},{"no":2,"group":"车轮踏面","item":"滚动接触疲劳","apply":"全部车型","text":"沿踏面圆周方向均匀分布裂纹且伴剥离时需旋修","kind":"text","unit":"","limit":null,"warn":0},{"no":3,"group":"车轮踏面","item":"擦伤","apply":"全部车型","text":"长度≤30mm 且深度≤0.25mm","kind":"multi","unit":"mm","limit":[30,0.25],"warn":0.8},{"no":4,"group":"轮对几何","item":"同一轮对轮径差","apply":"全部车型","text":"≤1mm（旋修后≤0.5mm）","kind":"diff","unit":"mm","limit":1.0,"warn":0.8},{"no":5,"group":"轮对几何","item":"同一转向架轮径差（拖车）","apply":"拖车","text":"≤15mm","kind":"diff","unit":"mm","limit":15,"warn":0.8},{"no":6,"group":"轮对几何","item":"同一车厢动轮间轮径差","apply":"动车","text":"≤4mm；车控≤2mm；架控≤15mm","kind":"diff","unit":"mm","limit":4,"warn":0.8},{"no":7,"group":"轮对几何","item":"同一车厢拖轮间轮径差","apply":"拖车","text":"≤15mm","kind":"diff","unit":"mm","limit":15,"warn":0.8},{"no":8,"group":"轮对几何","item":"车轮直径（原型）","apply":"2A/380A · CR400AF","text":"原型 860mm（2A/380A）；原型 920mm（CR400AF）","kind":"dia","unit":"mm","limit":[860,920],"warn":0},{"no":9,"group":"轮对几何","item":"轮缘高度","apply":"全部车型","text":"27.5mm≤轮缘高度≤33mm（不得有锋芒）","kind":"range","unit":"mm","limit":[27.5,33],"warn":0.85},{"no":10,"group":"轮对几何","item":"轮缘厚度","apply":"全部车型","text":"24mm≤轮缘厚度≤35mm","kind":"range","unit":"mm","limit":[24,35],"warn":0.85},{"no":11,"group":"车轴","item":"轴身擦伤、局部撞击损伤深度","apply":"全部车型","text":"圆弧部分≤0.3mm；轴身≤1.0mm；超限需打磨并磁粉探伤","kind":"multi","unit":"mm","limit":[0.3,1.0],"warn":0.8},{"no":12,"group":"制动","item":"制动盘摩擦面刻痕深度","apply":"全部车型","text":"≤1.2mm","kind":"depth","unit":"mm","limit":1.2,"warn":0.8},{"no":13,"group":"制动","item":"轮盘磨耗限度（单侧）","apply":"全部车型","text":"不得超过磨耗刻度线","kind":"text","unit":"","limit":null,"warn":0},{"no":14,"group":"制动","item":"轴盘磨耗限度（单侧）","apply":"全部车型","text":"不得超过磨耗刻度线","kind":"text","unit":"","limit":null,"warn":0},{"no":15,"group":"制动","item":"闸片与制动盘间隙（两侧之和）","apply":"2A/380A · CR400AF","text":"2.4~5.6mm（2A/380A）；3~6mm（CR400AF）","kind":"range","unit":"mm","limit":[2.4,5.6],"warn":0.85},{"no":16,"group":"制动","item":"闸片磨耗（剩余厚度）","apply":"全部车型","text":"任一闸片剩余厚度不得小于 5mm，超限时同夹钳两侧闸片同时更换","kind":"min","unit":"mm","limit":5.0,"warn":0.8},{"no":17,"group":"悬挂","item":"空气弹簧橡胶气囊鼓包","apply":"全部车型","text":"软鼓包直径≤50mm 且有强烈气压感需更换；异常硬凸起≤50mm","kind":"diameter","unit":"mm","limit":50,"warn":0.8},{"no":18,"group":"轮轨关系","item":"等效锥度 Z","apply":"LMA/LM 踏面","text":"LMA≤0.3；LM：>160km/h 时≤0.7、≤160km/h 时≤0.8；CR400AF：≤310km/h 时≤0.3、>310km/h 时≤0.28","kind":"taper","unit":"—","limit":[0.3,0.28],"warn":0.85},{"no":19,"group":"车轮不圆度","item":"高阶多边形（≥14 阶）粗糙度","apply":"全部车型","text":"≥23dB 立即旋修；18~23dB 一周内旋修；10~18dB 每 3 万 km 跟踪；<10dB 维持；旋修后≤3dB","kind":"level","unit":"dB/1μm","limit":[23,18,10],"warn":0.8},{"no":20,"group":"车轮不圆度","item":"低阶多边形及径跳","apply":"全部车型","text":"≤310km/h：径跳<0.2mm 可不旋修；0.2~0.3mm 且 2~13 阶粗糙度>24dB 一周内旋修；≥0.3mm 且(1 阶≥26dB 或 2~13 阶≥24dB)立即旋修","kind":"jump","unit":"mm/dB","limit":[0.2,0.3,24,26],"warn":0.85},{"no":21,"group":"受电弓","item":"GFX 感应接收器底边距轨面高度","apply":"全部车型","text":"110~130mm","kind":"range","unit":"mm","limit":[110,130],"warn":0.85},{"no":22,"group":"受电弓","item":"碳滑板边缘掉块","apply":"全部车型","text":"缺陷掉块占宽度方向≤40%","kind":"pct","unit":"%","limit":40,"warn":0.8},{"no":23,"group":"受电弓","item":"上升过程中的力","apply":"DSA250/DSA200/TSG19A/DSA380/CX-GI030","text":"≥55N（DSA250/DSA200）；≥65N（TSG19A/DSA380）；≥60N（CX-GI030）","kind":"min","unit":"N","limit":[55,65],"warn":0.85},{"no":24,"group":"受电弓","item":"下降过程中的力","apply":"DSA250/DSA200/TSG19A/DSA380/CX-GI030","text":"≤85N（DSA250/DSA200）；≤95N（TSG19A/DSA380）；≤100N（CX-GI030）","kind":"max","unit":"N","limit":85,"warn":0.8},{"no":25,"group":"绝缘子","item":"伞裙剥离等表面缺陷","apply":"全部车型","text":"同一绝缘子缺陷≤5 处、同一叶片≤3 处；单处≤叶片面积 10%；深度≤1mm；半径方向长度≤30mm；绝缘子本体缺陷深度≤1mm 或面积≤25mm²","kind":"count","unit":"处","limit":[5,3],"warn":0.8},{"no":26,"group":"绝缘子","item":"伞裙缺损（缺口）","apply":"全部车型","text":"同一绝缘子≤5 处、同一叶片≤2 处；单处圆周长度≤50mm；径向≤10mm；缺口与剥离合计≤5 处","kind":"count","unit":"处","limit":[5,2],"warn":0.8},{"no":27,"group":"绝缘子","item":"伞裙裂纹、划伤","apply":"全部车型","text":"根部无裂纹；划伤深度≤1mm；边缘径向贯穿裂纹≤10mm、切向≤20mm；非贯穿≥5mm 计一处","kind":"length","unit":"mm","limit":[10,20],"warn":0.8},{"no":28,"group":"绝缘子","item":"防污闪涂层外观","apply":"全部车型","text":"涂层缺损不多于 3 处、每处≤1cm² 可继续使用并尽快修补；大面积脱落倾向须清除重喷","kind":"count","unit":"处","limit":3,"warn":0.8}],"failure":{"source":"10 组某型动车组 · 三年内实际运行故障台账（PPT 引证）","total_records":3886,"bogie_records":102,"parts":[{"name":"齿轮箱","n":30,"pct":29.41,"color":"cyan"},{"name":"轴箱装置","n":18,"pct":17.65,"color":"blue"},{"name":"温度传感器","n":16,"pct":15.69,"color":"amber"},{"name":"轮对","n":12,"pct":11.75,"color":"orange"},{"name":"其他部件","n":26,"pct":25.5,"color":"slate"}],"note":"102 条中齿轮箱+轴箱+温度传感器+轮对合计 76 条（74.5%），是分级预警与初筛的重点覆盖对象；温度传感器 15.69% 对应“轴温虚接误报”现场痛点。"},"public":{"datasets":[{"id":"xjtu-sy","name":"XJTU-SY 全寿命轴承数据集","org":"西安交通大学 设计科学与基础部件研究所","url":"https://biaowang.tech/xjtu-sy-bearing-datasets","desc":"15 套 6205 轴承、3 种工况（2100r/min-12kN、2250-11kN、2400-10kN）加速退化至失效，水平/垂直振动 25.6kHz 采样","use":"为剩余里程的退化律形状（幂律加速）提供先验；可替换为本项目实测轴箱加速度"},{"id":"cwru","name":"CWRU 轴承数据中心","org":"Case Western Reserve University","url":"https://engineering.case.edu/bearingdatacenter","desc":"驱动端/风扇端加速度，0~3hp 四档载荷，内圈/外圈/滚动体故障 0.007~0.040 英寸","use":"用于包络谱特征频率（BPFO/BPFI/BSF/FTF）与峭度指标的口径验证"},{"id":"nasa-ims","name":"NASA IMS 轴承退化数据","org":"NASA Prognostics Center of Excellence","url":"https://www.nasa.gov/intelligent-systems-division/discovery-and-systems-health/pcoe/pcoe-data-set-repository/","desc":"4 套轴承 2004 年全寿命，20kHz 采样、每 10min 一次快照","use":"RUL 评价指标（RMSE、PHM08 Score）对照"},{"id":"pronostia","name":"PRONOSTIA / FEMTO-ST","org":"FEMTO-ST Institute, Besançon","url":"https://www.femto-st.fr/en/Research-departments/AS2M/Research-groups/PHM/PRONOSTIA","desc":"17 套轴承加速退化平台数据，25.6kHz，含工况与温度","use":"温度-振动联合退化建模参考"}],"bearing":{"model":"6205-2RS JEM SKF","n":9,"d":7.94,"D":39.04,"angle":0.0,"rpm":1797,"note":"节圆直径 D、滚动体直径 d，接触角 0°；BPFO/BPFI/BSF/FTF 由几何公式在页面实时计算"}},"public_curve":{"km":[0.9,1.8,2.7,3.6,4.5,5.4,6.3,7.2,8.1,9.0,9.9,10.8,11.7,12.6,13.5,14.4,15.3,16.2,17.1,18.0,18.9,19.8,20.7,21.6,22.5,23.4,24.3,25.2,26.1,27.0,27.9,28.8,29.7,30.6,31.5,32.4,33.3,34.2,35.1,36.0,36.9,37.8,38.7,39.6,40.5,41.4,42.3,43.2,44.1,45.0,45.9,46.8,47.7,48.6,49.5,50.4,51.3,52.2,53.1,54.0,54.9,55.8,56.7,57.6,58.5,59.4,60.3,61.2,62.1,63.0,63.9,64.8,65.7,66.6,67.5,68.4,69.3,70.2,71.1,72.0,72.9,73.8,74.7,75.6,76.5,77.4,78.3,79.2,80.1,81.0,81.9,82.8,83.7,84.6,85.5,86.4,87.3,88.2,89.1,90.0,90.9,91.8,92.7,93.6,94.5,95.4,96.3,97.2,98.1,99.0,99.9,100.8,101.7,102.6,103.5,104.4,105.3,106.2,107.1,108.0,108.9,109.8,110.7,111.6,112.5,113.4,114.3,115.2,116.1,117.0,117.9,118.8,119.7,120.6,121.5,122.4,123.3,124.2,125.1,126.0,126.9,127.8,128.7,129.6,130.5,131.4,132.3,133.2,134.1,135.0,135.9,136.8,137.7,138.6,139.5,140.4,141.3,142.2,143.1,144.0],"health":[0.041,0.0421,0.0429,0.0443,0.0456,0.0467,0.0475,0.0486,0.0494,0.0502,0.0514,0.0526,0.0537,0.0547,0.0559,0.0568,0.0578,0.0591,0.0601,0.061,0.0619,0.0631,0.0642,0.0649,0.0659,0.0671,0.0679,0.0691,0.0705,0.0716,0.0729,0.0739,0.0747,0.0761,0.0769,0.0783,0.079,0.0801,0.081,0.0823,0.0835,0.0849,0.0861,0.0869,0.0882,0.0888,0.0901,0.0912,0.092,0.0932,0.0944,0.0955,0.0965,0.0978,0.0987,0.1001,0.1009,0.102,0.1034,0.1048,0.1057,0.1071,0.1083,0.1094,0.1105,0.1117,0.113,0.1146,0.1156,0.1167,0.1178,0.1193,0.1202,0.1214,0.1224,0.1236,0.1252,0.1262,0.1273,0.1279,0.1292,0.1303,0.1316,0.1324,0.1335,0.1348,0.1362,0.1375,0.1387,0.1398,0.1411,0.1422,0.1436,0.1453,0.1467,0.1479,0.1491,0.1499,0.1512,0.1521,0.1535,0.155,0.1562,0.1575,0.1585,0.1598,0.1606,0.1617,0.163,0.1645,0.1659,0.1674,0.1684,0.1696,0.1711,0.1718,0.1726,0.1738,0.175,0.1762,0.1774,0.1789,0.1799,0.1807,0.1815,0.1824,0.1836,0.1846,0.1862,0.1875,0.1887,0.1898,0.1906,0.1921,0.1933,0.1946,0.1954,0.1969,0.1979,0.1988,0.1997,0.2004,0.2015,0.2029,0.2037,0.205,0.2064,0.2078,0.2093,0.2106,0.2121,0.2133,0.215,0.2163,0.2174,0.2191,0.2204,0.2215,0.2228,0.2241],"rms":[0.0626,0.0594,0.0598,0.0625,0.0618,0.0617,0.0644,0.063,0.0541,0.0593,0.061,0.0587,0.063,0.0683,0.0663,0.0587,0.0613,0.0628,0.0581,0.0669,0.063,0.0562,0.0675,0.061,0.0592,0.0623,0.0659,0.0665,0.0643,0.0578,0.0607,0.0582,0.0612,0.0553,0.0645,0.066,0.0537,0.061,0.0679,0.0648,0.0661,0.067,0.0669,0.0699,0.067,0.0625,0.0579,0.0694,0.0719,0.065,0.0684,0.0705,0.0644,0.0664,0.0702,0.0648,0.0662,0.0657,0.063,0.0622,0.07,0.0711,0.0684,0.0703,0.0693,0.0684,0.0709,0.0702,0.0676,0.0729,0.071,0.0594,0.0708,0.071,0.0729,0.0684,0.0722,0.0706,0.0709,0.0693,0.0668,0.0755,0.0779,0.0707,0.0748,0.0619,0.0671,0.0672,0.0782,0.0744,0.0744,0.0802,0.0732,0.0702,0.074,0.0781,0.0781,0.0697,0.0722,0.0703,0.0795,0.0731,0.0726,0.0838,0.0839,0.0773,0.0838,0.076,0.0803,0.075,0.0853,0.079,0.0841,0.0808,0.0796,0.0793,0.0843,0.0789,0.085,0.0872,0.0864,0.0891,0.0864,0.0787,0.0876,0.0835,0.0837,0.085,0.0847,0.0889,0.0802,0.0898,0.0833,0.0893,0.0897,0.0821,0.0845,0.0852,0.0846,0.0875,0.0897,0.0897,0.081,0.088,0.0859,0.0879,0.0931,0.0918,0.0936,0.0831,0.0971,0.0903,0.0856,0.1028,0.0962,0.0934,0.098,0.0943,0.0984,0.0947],"note":"代表退化曲线：由与项目一致的幂律退化律生成，用于界面演示；下载 XJTU-SY 后替换 data/xjtu_sy_bearing1_1.csv 即可切换实测曲线。"},"params":{"TRUE":{"dTref":26.5,"vref":300.0,"mref":14.5,"a":1.35,"b":0.55,"c1":0.006,"cw":0.03,"cd":0.045,"rh":0.06,"wind_dust":0.012},"DEG":{"k0":1.192589e-06,"Ts":1.6,"nh":-0.9,"ns":2.35,"ns_mech":2.04,"nm":0.8,"kT":0.012,"kD":0.1,"gw_dust":0.04,"gw_temp":0.02},"ALARM_ABS":90.0,"ALARM_REL":40.0,"residual_w":[2.031391,0.299875,1.538971,0.021721,0.352355],"qtab":[0.0,1.658,1.909,3.28]},"calibrations":{"residual":{"rmse_base":3.184,"rmse_grey":0.791,"improvement":75.2,"coef":[2.031391,0.299875,1.538971,0.021721,0.352355]},"benefit":{"v_now":300.0,"v_lim":250.0,"b_true":56015,"b_mech":47088,"under":15.9},"tft":{"coverage":90.9,"false_alarm":0.0,"lead_km":20.6,"n":18,"holdout":1134}},"trains":[{"id":"CR401","kind":"critical","model":"CR400AF","speed0":300,"load":16.3,"tamb":13.2,"rows":[{"k":0,"station":0,"name":"南京南","km":0.0,"v":300,"load":17.2,"tamb":13.8,"dust":0.76,"wind":0.62,"rh":0.55,"dT":34.53,"T":48.33,"H":0.8433,"s":12.5},{"k":1,"station":1,"name":"紫金山东","km":12.5,"v":299,"load":16.8,"tamb":14.0,"dust":0.65,"wind":0.57,"rh":0.47,"dT":31.98,"T":45.95,"H":0.8434,"s":20.5},{"k":2,"station":2,"name":"句容","km":33.0,"v":298,"load":17.1,"tamb":14.6,"dust":0.64,"wind":0.69,"rh":0.52,"dT":33.61,"T":48.24,"H":0.8436,"s":17.0},{"k":3,"station":3,"name":"溧水","km":50.0,"v":297,"load":16.9,"tamb":13.7,"dust":0.71,"wind":0.5,"rh":0.47,"dT":31.88,"T":45.53,"H":0.8437,"s":12.0},{"k":4,"station":4,"name":"瓦屋山","km":62.0,"v":296,"load":15.5,"tamb":14.4,"dust":0.74,"wind":0.67,"rh":0.5,"dT":31.56,"T":45.92,"H":0.8438,"s":18.0},{"k":5,"station":5,"name":"溧阳","km":80.0,"v":295,"load":15.6,"tamb":15.3,"dust":0.87,"wind":0.57,"rh":0.46,"dT":30.37,"T":45.66,"H":0.844,"s":20.5},{"k":6,"station":6,"name":"宜兴","km":100.5,"v":294,"load":16.2,"tamb":16.5,"dust":0.91,"wind":0.62,"rh":0.53,"dT":32.31,"T":48.83,"H":0.8441,"s":17.5},{"k":7,"station":7,"name":"长兴","km":118.0,"v":293,"load":15.8,"tamb":16.2,"dust":0.75,"wind":0.63,"rh":0.57,"dT":32.07,"T":48.25,"H":0.8443,"s":17.0},{"k":8,"station":8,"name":"湖州","km":135.0,"v":292,"load":16.2,"tamb":16.5,"dust":0.65,"wind":0.63,"rh":0.59,"dT":31.77,"T":48.23,"H":0.8444,"s":23.0},{"k":9,"station":9,"name":"德清","km":158.0,"v":291,"load":17.3,"tamb":17.0,"dust":0.62,"wind":0.65,"rh":0.53,"dT":32.16,"T":49.2,"H":0.8446,"s":14.0},{"k":10,"station":10,"name":"湖州西","km":172.0,"v":290,"load":17.0,"tamb":16.2,"dust":0.72,"wind":0.37,"rh":0.5,"dT":31.61,"T":47.85,"H":0.8447,"s":18.0},{"k":11,"station":11,"name":"安吉","km":190.0,"v":289,"load":16.2,"tamb":16.8,"dust":0.85,"wind":0.54,"rh":0.5,"dT":31.38,"T":48.21,"H":0.8449,"s":22.0},{"k":12,"station":12,"name":"广德","km":212.0,"v":288,"load":17.0,"tamb":15.5,"dust":0.68,"wind":0.38,"rh":0.5,"dT":31.02,"T":46.55,"H":0.845,"s":16.0},{"k":13,"station":13,"name":"郎溪","km":228.0,"v":287,"load":15.7,"tamb":16.8,"dust":0.78,"wind":0.73,"rh":0.5,"dT":30.54,"T":47.3,"H":0.8452,"s":17.0},{"k":14,"station":14,"name":"宣城","km":245.0,"v":286,"load":15.5,"tamb":16.3,"dust":0.89,"wind":0.37,"rh":0.57,"dT":29.85,"T":46.19,"H":0.8453,"s":13.0},{"k":15,"station":15,"name":"湾沚南","km":258.0,"v":284,"load":16.3,"tamb":14.8,"dust":0.89,"wind":0.69,"rh":0.52,"dT":30.49,"T":45.25,"H":0.8454,"s":14.0},{"k":16,"station":16,"name":"芜湖","km":272.0,"v":283,"load":15.7,"tamb":14.2,"dust":0.77,"wind":0.35,"rh":0.59,"dT":29.87,"T":44.04,"H":0.8455,"s":14.0},{"k":17,"station":17,"name":"芜湖北","km":286.0,"v":282,"load":15.7,"tamb":14.7,"dust":0.81,"wind":0.4,"rh":0.55,"dT":29.52,"T":44.23,"H":0.8456,"s":16.0},{"k":18,"station":18,"name":"巢湖东","km":302.0,"v":281,"load":16.0,"tamb":14.2,"dust":0.7,"wind":0.71,"rh":0.46,"dT":29.43,"T":43.62,"H":0.8457,"s":16.0},{"k":19,"station":19,"name":"长临河","km":318.0,"v":280,"load":15.9,"tamb":12.9,"dust":0.83,"wind":0.35,"rh":0.48,"dT":28.43,"T":41.35,"H":0.8458,"s":22.0},{"k":20,"station":20,"name":"合肥南","km":340.0,"v":279,"load":17.2,"tamb":12.6,"dust":0.69,"wind":0.74,"rh":0.59,"dT":31.11,"T":43.67,"H":0.846,"s":15.0},{"k":21,"station":21,"name":"肥东","km":355.0,"v":278,"load":17.2,"tamb":12.2,"dust":0.72,"wind":0.72,"rh":0.54,"dT":29.18,"T":41.37,"H":0.8461,"s":23.0},{"k":22,"station":22,"name":"全椒","km":378.0,"v":277,"load":16.4,"tamb":11.6,"dust":0.76,"wind":0.42,"rh":0.47,"dT":28.92,"T":40.54,"H":0.8462,"s":17.0},{"k":23,"station":23,"name":"滁州","km":395.0,"v":276,"load":16.7,"tamb":12.2,"dust":0.88,"wind":0.59,"rh":0.56,"dT":29.33,"T":41.48,"H":0.8463,"s":15.0},{"k":24,"station":24,"name":"南京北","km":410.0,"v":275,"load":16.2,"tamb":11.9,"dust":0.69,"wind":0.37,"rh":0.45,"dT":27.59,"T":39.53,"H":0.8464,"s":22.0},{"k":25,"station":25,"name":"镇江","km":432.0,"v":239,"load":17.1,"tamb":9.9,"dust":0.7,"wind":0.41,"rh":0.45,"dT":24.39,"T":34.26,"H":0.8466,"s":16.0},{"k":26,"station":26,"name":"丹阳","km":448.0,"v":238,"load":15.8,"tamb":11.0,"dust":0.73,"wind":0.53,"rh":0.55,"dT":21.84,"T":32.79,"H":0.8467,"s":18.0},{"k":27,"station":27,"name":"常州","km":466.0,"v":237,"load":17.0,"tamb":11.0,"dust":0.72,"wind":0.52,"rh":0.55,"dT":22.63,"T":33.66,"H":0.8467,"s":26.0},{"k":28,"station":28,"name":"无锡","km":492.0,"v":236,"load":15.8,"tamb":10.2,"dust":0.87,"wind":0.57,"rh":0.58,"dT":23.46,"T":33.7,"H":0.8469,"s":28.0},{"k":29,"station":29,"name":"苏州","km":520.0,"v":235,"load":15.5,"tamb":9.2,"dust":0.66,"wind":0.69,"rh":0.51,"dT":21.98,"T":31.23,"H":0.847,"s":0}],"station_now":29,"H_now":0.847,"obs":{"poly_db":9.4,"wheel_diff":0.59,"pad_mm":12.9,"flange_t":29.0,"taper":0.23,"jump":0.05}},{"id":"CR402","kind":"hot","model":"CR400AF","speed0":300,"load":15.5,"tamb":24.4,"rows":[{"k":0,"station":0,"name":"南京南","km":0.0,"v":300,"load":14.6,"tamb":24.5,"dust":0.09,"wind":0.35,"rh":0.35,"dT":30.83,"T":55.37,"H":0.32,"s":12.5},{"k":1,"station":1,"name":"紫金山东","km":12.5,"v":299,"load":15.8,"tamb":23.9,"dust":0.31,"wind":0.45,"rh":0.45,"dT":31.64,"T":55.53,"H":0.3201,"s":20.5},{"k":2,"station":2,"name":"句容","km":33.0,"v":298,"load":15.8,"tamb":25.8,"dust":0.24,"wind":0.4,"rh":0.31,"dT":32.19,"T":58.03,"H":0.3202,"s":17.0},{"k":3,"station":3,"name":"溧水","km":50.0,"v":297,"load":14.6,"tamb":25.4,"dust":0.29,"wind":0.5,"rh":0.4,"dT":31.28,"T":56.67,"H":0.3204,"s":12.0},{"k":4,"station":4,"name":"瓦屋山","km":62.0,"v":296,"load":14.6,"tamb":26.2,"dust":0.21,"wind":0.44,"rh":0.33,"dT":31.1,"T":57.35,"H":0.3205,"s":18.0},{"k":5,"station":5,"name":"溧阳","km":80.0,"v":295,"load":16.0,"tamb":25.6,"dust":0.06,"wind":0.23,"rh":0.3,"dT":31.75,"T":57.33,"H":0.3206,"s":20.5},{"k":6,"station":6,"name":"宜兴","km":100.5,"v":294,"load":14.9,"tamb":27.4,"dust":0.08,"wind":0.35,"rh":0.46,"dT":31.41,"T":58.84,"H":0.3207,"s":17.5},{"k":7,"station":7,"name":"长兴","km":118.0,"v":293,"load":15.0,"tamb":26.1,"dust":0.2,"wind":0.25,"rh":0.36,"dT":30.85,"T":56.92,"H":0.3209,"s":17.0},{"k":8,"station":8,"name":"湖州","km":135.0,"v":292,"load":16.1,"tamb":26.8,"dust":0.11,"wind":0.33,"rh":0.44,"dT":31.67,"T":58.46,"H":0.321,"s":23.0},{"k":9,"station":9,"name":"德清","km":158.0,"v":291,"load":14.7,"tamb":27.6,"dust":0.27,"wind":0.29,"rh":0.39,"dT":30.27,"T":57.84,"H":0.3211,"s":14.0},{"k":10,"station":10,"name":"湖州西","km":172.0,"v":290,"load":15.2,"tamb":28.5,"dust":0.32,"wind":0.13,"rh":0.36,"dT":31.0,"T":59.5,"H":0.3212,"s":18.0},{"k":11,"station":11,"name":"安吉","km":190.0,"v":289,"load":14.8,"tamb":27.6,"dust":0.24,"wind":0.47,"rh":0.4,"dT":30.25,"T":57.89,"H":0.3214,"s":22.0},{"k":12,"station":12,"name":"广德","km":212.0,"v":288,"load":16.1,"tamb":26.2,"dust":0.11,"wind":0.27,"rh":0.37,"dT":30.84,"T":56.99,"H":0.3215,"s":16.0},{"k":13,"station":13,"name":"郎溪","km":228.0,"v":287,"load":15.0,"tamb":27.2,"dust":0.24,"wind":0.3,"rh":0.34,"dT":30.9,"T":58.12,"H":0.3216,"s":17.0},{"k":14,"station":14,"name":"宣城","km":245.0,"v":286,"load":15.0,"tamb":26.0,"dust":0.09,"wind":0.13,"rh":0.41,"dT":29.35,"T":55.34,"H":0.3217,"s":13.0},{"k":15,"station":15,"name":"湾沚南","km":258.0,"v":284,"load":16.4,"tamb":27.0,"dust":0.29,"wind":0.24,"rh":0.41,"dT":32.24,"T":59.29,"H":0.3218,"s":14.0},{"k":16,"station":16,"name":"芜湖","km":272.0,"v":283,"load":15.4,"tamb":24.6,"dust":0.15,"wind":0.25,"rh":0.38,"dT":29.22,"T":53.87,"H":0.3219,"s":14.0},{"k":17,"station":17,"name":"芜湖北","km":286.0,"v":282,"load":14.7,"tamb":26.5,"dust":0.23,"wind":0.16,"rh":0.36,"dT":29.51,"T":56.0,"H":0.322,"s":16.0},{"k":18,"station":18,"name":"巢湖东","km":302.0,"v":281,"load":15.0,"tamb":25.5,"dust":0.06,"wind":0.5,"rh":0.41,"dT":29.97,"T":55.49,"H":0.3221,"s":16.0},{"k":19,"station":19,"name":"长临河","km":318.0,"v":280,"load":16.5,"tamb":23.3,"dust":0.06,"wind":0.17,"rh":0.42,"dT":30.59,"T":53.92,"H":0.3222,"s":22.0},{"k":20,"station":20,"name":"合肥南","km":340.0,"v":279,"load":15.1,"tamb":24.7,"dust":0.24,"wind":0.48,"rh":0.37,"dT":27.71,"T":52.36,"H":0.3223,"s":15.0},{"k":21,"station":21,"name":"肥东","km":355.0,"v":278,"load":16.0,"tamb":23.0,"dust":0.22,"wind":0.22,"rh":0.39,"dT":31.52,"T":54.49,"H":0.3224,"s":23.0},{"k":22,"station":22,"name":"全椒","km":378.0,"v":277,"load":14.7,"tamb":24.0,"dust":0.35,"wind":0.36,"rh":0.39,"dT":34.31,"T":58.35,"H":0.3226,"s":17.0},{"k":23,"station":23,"name":"滁州","km":395.0,"v":276,"load":16.1,"tamb":23.1,"dust":0.11,"wind":0.3,"rh":0.45,"dT":38.43,"T":61.52,"H":0.3227,"s":15.0},{"k":24,"station":24,"name":"南京北","km":410.0,"v":275,"load":15.9,"tamb":22.3,"dust":0.23,"wind":0.51,"rh":0.42,"dT":41.13,"T":63.4,"H":0.3228,"s":22.0},{"k":25,"station":25,"name":"镇江","km":432.0,"v":239,"load":16.2,"tamb":22.1,"dust":0.19,"wind":0.31,"rh":0.37,"dT":39.37,"T":61.43,"H":0.3229,"s":16.0},{"k":26,"station":26,"name":"丹阳","km":448.0,"v":238,"load":16.1,"tamb":22.1,"dust":0.17,"wind":0.22,"rh":0.31,"dT":41.1,"T":63.15,"H":0.323,"s":18.0},{"k":27,"station":27,"name":"常州","km":466.0,"v":237,"load":14.6,"tamb":21.6,"dust":0.21,"wind":0.29,"rh":0.31,"dT":43.8,"T":65.4,"H":0.3231,"s":26.0},{"k":28,"station":28,"name":"无锡","km":492.0,"v":236,"load":14.7,"tamb":22.4,"dust":0.07,"wind":0.3,"rh":0.32,"dT":47.13,"T":69.51,"H":0.3232,"s":28.0},{"k":29,"station":29,"name":"苏州","km":520.0,"v":235,"load":15.6,"tamb":22.4,"dust":0.2,"wind":0.17,"rh":0.39,"dT":51.85,"T":74.2,"H":0.3233,"s":0}],"station_now":29,"H_now":0.3233,"obs":{"poly_db":6.6,"wheel_diff":0.7,"pad_mm":11.6,"flange_t":29.2,"taper":0.24,"jump":0.05}},{"id":"CR403","kind":"healthy","model":"CR400AF","speed0":290,"load":15.3,"tamb":13.5,"rows":[{"k":0,"station":0,"name":"南京南","km":0.0,"v":290,"load":15.3,"tamb":13.9,"dust":0.48,"wind":0.59,"rh":0.57,"dT":29.08,"T":42.99,"H":0.3454,"s":12.5},{"k":1,"station":1,"name":"紫金山东","km":12.5,"v":289,"load":15.7,"tamb":14.1,"dust":0.31,"wind":0.47,"rh":0.55,"dT":29.28,"T":43.4,"H":0.3454,"s":20.5},{"k":2,"station":2,"name":"句容","km":33.0,"v":288,"load":15.7,"tamb":15.1,"dust":0.29,"wind":0.49,"rh":0.48,"dT":29.89,"T":45.02,"H":0.3456,"s":17.0},{"k":3,"station":3,"name":"溧水","km":50.0,"v":287,"load":16.1,"tamb":14.2,"dust":0.35,"wind":0.66,"rh":0.49,"dT":29.65,"T":43.86,"H":0.3457,"s":12.0},{"k":4,"station":4,"name":"瓦屋山","km":62.0,"v":286,"load":15.7,"tamb":16.2,"dust":0.44,"wind":0.58,"rh":0.5,"dT":30.13,"T":46.34,"H":0.3457,"s":18.0},{"k":5,"station":5,"name":"溧阳","km":80.0,"v":285,"load":15.8,"tamb":15.6,"dust":0.38,"wind":0.55,"rh":0.6,"dT":29.57,"T":45.16,"H":0.3458,"s":20.5},{"k":6,"station":6,"name":"宜兴","km":100.5,"v":284,"load":15.1,"tamb":15.3,"dust":0.48,"wind":0.4,"rh":0.5,"dT":28.47,"T":43.77,"H":0.3459,"s":17.5},{"k":7,"station":7,"name":"长兴","km":118.0,"v":283,"load":15.2,"tamb":16.6,"dust":0.56,"wind":0.63,"rh":0.6,"dT":29.72,"T":46.29,"H":0.346,"s":17.0},{"k":8,"station":8,"name":"湖州","km":135.0,"v":282,"load":15.5,"tamb":17.4,"dust":0.44,"wind":0.62,"rh":0.54,"dT":29.7,"T":47.06,"H":0.3461,"s":23.0},{"k":9,"station":9,"name":"德清","km":158.0,"v":281,"load":16.1,"tamb":15.7,"dust":0.39,"wind":0.49,"rh":0.57,"dT":29.28,"T":44.95,"H":0.3463,"s":14.0},{"k":10,"station":10,"name":"湖州西","km":172.0,"v":280,"load":15.4,"tamb":16.7,"dust":0.33,"wind":0.51,"rh":0.56,"dT":28.2,"T":44.92,"H":0.3463,"s":18.0},{"k":11,"station":11,"name":"安吉","km":190.0,"v":279,"load":15.1,"tamb":15.6,"dust":0.29,"wind":0.56,"rh":0.61,"dT":27.39,"T":43.04,"H":0.3464,"s":22.0},{"k":12,"station":12,"name":"广德","km":212.0,"v":278,"load":14.9,"tamb":15.1,"dust":0.27,"wind":0.68,"rh":0.48,"dT":27.91,"T":43.02,"H":0.3466,"s":16.0},{"k":13,"station":13,"name":"郎溪","km":228.0,"v":277,"load":16.1,"tamb":16.7,"dust":0.32,"wind":0.56,"rh":0.51,"dT":27.92,"T":44.61,"H":0.3466,"s":17.0},{"k":14,"station":14,"name":"宣城","km":245.0,"v":276,"load":14.5,"tamb":15.3,"dust":0.36,"wind":0.35,"rh":0.47,"dT":26.97,"T":42.23,"H":0.3467,"s":13.0},{"k":15,"station":15,"name":"湾沚南","km":258.0,"v":275,"load":15.0,"tamb":16.0,"dust":0.33,"wind":0.49,"rh":0.47,"dT":27.01,"T":43.0,"H":0.3468,"s":14.0},{"k":16,"station":16,"name":"芜湖","km":272.0,"v":274,"load":16.2,"tamb":15.9,"dust":0.41,"wind":0.48,"rh":0.62,"dT":28.32,"T":44.26,"H":0.3469,"s":14.0},{"k":17,"station":17,"name":"芜湖北","km":286.0,"v":273,"load":14.4,"tamb":15.2,"dust":0.34,"wind":0.7,"rh":0.51,"dT":26.74,"T":41.92,"H":0.3469,"s":16.0},{"k":18,"station":18,"name":"巢湖东","km":302.0,"v":272,"load":15.7,"tamb":14.8,"dust":0.32,"wind":0.62,"rh":0.59,"dT":28.29,"T":43.13,"H":0.347,"s":16.0},{"k":19,"station":19,"name":"长临河","km":318.0,"v":271,"load":14.8,"tamb":13.1,"dust":0.44,"wind":0.52,"rh":0.49,"dT":26.58,"T":39.69,"H":0.3471,"s":22.0},{"k":20,"station":20,"name":"合肥南","km":340.0,"v":270,"load":14.4,"tamb":11.9,"dust":0.4,"wind":0.35,"rh":0.47,"dT":24.82,"T":36.72,"H":0.3472,"s":15.0},{"k":21,"station":21,"name":"肥东","km":355.0,"v":269,"load":14.7,"tamb":12.0,"dust":0.39,"wind":0.59,"rh":0.49,"dT":25.81,"T":37.85,"H":0.3473,"s":23.0},{"k":22,"station":22,"name":"全椒","km":378.0,"v":268,"load":14.6,"tamb":12.3,"dust":0.43,"wind":0.35,"rh":0.6,"dT":24.83,"T":37.11,"H":0.3474,"s":17.0},{"k":23,"station":23,"name":"滁州","km":395.0,"v":267,"load":15.7,"tamb":12.8,"dust":0.28,"wind":0.45,"rh":0.57,"dT":25.65,"T":38.42,"H":0.3474,"s":15.0},{"k":24,"station":24,"name":"南京北","km":410.0,"v":266,"load":16.1,"tamb":10.9,"dust":0.48,"wind":0.65,"rh":0.48,"dT":27.08,"T":37.97,"H":0.3475,"s":22.0},{"k":25,"station":25,"name":"镇江","km":432.0,"v":230,"load":16.1,"tamb":10.7,"dust":0.4,"wind":0.51,"rh":0.49,"dT":22.36,"T":33.01,"H":0.3476,"s":16.0},{"k":26,"station":26,"name":"丹阳","km":448.0,"v":229,"load":15.4,"tamb":11.0,"dust":0.57,"wind":0.64,"rh":0.55,"dT":20.89,"T":31.85,"H":0.3477,"s":18.0},{"k":27,"station":27,"name":"常州","km":466.0,"v":228,"load":16.0,"tamb":10.1,"dust":0.49,"wind":0.56,"rh":0.51,"dT":22.14,"T":32.26,"H":0.3477,"s":26.0},{"k":28,"station":28,"name":"无锡","km":492.0,"v":227,"load":14.5,"tamb":11.3,"dust":0.46,"wind":0.34,"rh":0.6,"dT":20.4,"T":31.71,"H":0.3478,"s":28.0},{"k":29,"station":29,"name":"苏州","km":520.0,"v":226,"load":15.7,"tamb":10.4,"dust":0.29,"wind":0.68,"rh":0.57,"dT":20.39,"T":30.82,"H":0.3479,"s":0}],"station_now":29,"H_now":0.3479,"obs":{"poly_db":6.4,"wheel_diff":0.45,"pad_mm":11.5,"flange_t":32.5,"taper":0.22,"jump":0.1}},{"id":"CR404","kind":"sensor","model":"CR400AF","speed0":290,"load":13.0,"tamb":21.5,"rows":[{"k":0,"station":0,"name":"南京南","km":0.0,"v":290,"load":12.3,"tamb":21.8,"dust":0.35,"wind":0.53,"rh":0.6,"dT":27.24,"T":49.02,"H":0.3654,"s":12.5},{"k":1,"station":1,"name":"紫金山东","km":12.5,"v":289,"load":12.2,"tamb":22.0,"dust":0.46,"wind":0.45,"rh":0.67,"dT":26.97,"T":49.0,"H":0.3655,"s":20.5},{"k":2,"station":2,"name":"句容","km":33.0,"v":288,"load":13.0,"tamb":23.0,"dust":0.59,"wind":0.56,"rh":0.6,"dT":29.26,"T":52.29,"H":0.3656,"s":17.0},{"k":3,"station":3,"name":"溧水","km":50.0,"v":287,"load":13.4,"tamb":22.4,"dust":0.46,"wind":0.73,"rh":0.63,"dT":28.07,"T":50.49,"H":0.3657,"s":12.0},{"k":4,"station":4,"name":"瓦屋山","km":62.0,"v":286,"load":13.0,"tamb":23.2,"dust":0.57,"wind":0.6,"rh":0.63,"dT":27.91,"T":51.08,"H":0.3658,"s":18.0},{"k":5,"station":5,"name":"溧阳","km":80.0,"v":285,"load":12.3,"tamb":22.9,"dust":0.47,"wind":0.83,"rh":0.72,"dT":27.61,"T":50.51,"H":0.3659,"s":20.5},{"k":6,"station":6,"name":"宜兴","km":100.5,"v":284,"load":12.7,"tamb":22.9,"dust":0.43,"wind":0.56,"rh":0.7,"dT":28.45,"T":51.35,"H":0.366,"s":17.5},{"k":7,"station":7,"name":"长兴","km":118.0,"v":283,"load":12.9,"tamb":23.6,"dust":0.55,"wind":0.83,"rh":0.67,"dT":27.11,"T":50.7,"H":0.3661,"s":17.0},{"k":8,"station":8,"name":"湖州","km":135.0,"v":282,"load":12.2,"tamb":24.3,"dust":0.45,"wind":0.54,"rh":0.72,"dT":27.0,"T":51.26,"H":0.3661,"s":23.0},{"k":9,"station":9,"name":"德清","km":158.0,"v":281,"load":13.5,"tamb":24.6,"dust":0.36,"wind":0.55,"rh":0.74,"dT":28.86,"T":53.49,"H":0.3663,"s":14.0},{"k":10,"station":10,"name":"湖州西","km":172.0,"v":280,"load":13.4,"tamb":24.2,"dust":0.49,"wind":0.84,"rh":0.74,"dT":28.4,"T":52.59,"H":0.3663,"s":18.0},{"k":11,"station":11,"name":"安吉","km":190.0,"v":279,"load":13.5,"tamb":23.5,"dust":0.61,"wind":0.8,"rh":0.62,"dT":27.38,"T":50.88,"H":0.3664,"s":22.0},{"k":12,"station":12,"name":"广德","km":212.0,"v":278,"load":12.7,"tamb":23.5,"dust":0.58,"wind":0.45,"rh":0.73,"dT":26.61,"T":50.14,"H":0.3665,"s":16.0},{"k":13,"station":13,"name":"郎溪","km":228.0,"v":277,"load":13.0,"tamb":24.7,"dust":0.57,"wind":0.61,"rh":0.64,"dT":27.93,"T":52.6,"H":0.3666,"s":17.0},{"k":14,"station":14,"name":"宣城","km":245.0,"v":276,"load":13.6,"tamb":24.1,"dust":0.56,"wind":0.58,"rh":0.69,"dT":28.73,"T":52.79,"H":0.3667,"s":13.0},{"k":15,"station":15,"name":"湾沚南","km":258.0,"v":275,"load":12.0,"tamb":22.5,"dust":0.52,"wind":0.64,"rh":0.65,"dT":25.95,"T":48.42,"H":0.3668,"s":14.0},{"k":16,"station":16,"name":"芜湖","km":272.0,"v":274,"load":12.7,"tamb":23.1,"dust":0.56,"wind":0.6,"rh":0.64,"dT":26.78,"T":49.91,"H":0.3668,"s":14.0},{"k":17,"station":17,"name":"芜湖北","km":286.0,"v":273,"load":13.6,"tamb":22.4,"dust":0.38,"wind":0.54,"rh":0.64,"dT":26.77,"T":49.22,"H":0.3669,"s":16.0},{"k":18,"station":18,"name":"巢湖东","km":302.0,"v":272,"load":14.0,"tamb":20.8,"dust":0.43,"wind":0.48,"rh":0.67,"dT":27.12,"T":47.93,"H":0.367,"s":16.0},{"k":19,"station":19,"name":"长临河","km":318.0,"v":271,"load":12.3,"tamb":20.8,"dust":0.48,"wind":0.56,"rh":0.7,"dT":25.29,"T":46.06,"H":0.3671,"s":22.0},{"k":20,"station":20,"name":"合肥南","km":340.0,"v":270,"load":13.1,"tamb":20.9,"dust":0.55,"wind":0.66,"rh":0.71,"dT":25.86,"T":46.77,"H":0.3671,"s":15.0},{"k":21,"station":21,"name":"肥东","km":355.0,"v":269,"load":13.1,"tamb":20.1,"dust":0.63,"wind":0.64,"rh":0.73,"dT":25.79,"T":45.92,"H":0.3672,"s":23.0},{"k":22,"station":22,"name":"全椒","km":378.0,"v":268,"load":13.3,"tamb":19.7,"dust":0.57,"wind":0.52,"rh":0.7,"dT":25.85,"T":45.5,"H":0.3673,"s":17.0},{"k":23,"station":23,"name":"滁州","km":395.0,"v":267,"load":12.8,"tamb":18.5,"dust":0.44,"wind":0.48,"rh":0.73,"dT":25.37,"T":43.83,"H":0.3674,"s":15.0},{"k":24,"station":24,"name":"南京北","km":410.0,"v":266,"load":13.9,"tamb":18.1,"dust":0.53,"wind":0.51,"rh":0.66,"dT":25.27,"T":43.33,"H":0.3675,"s":22.0},{"k":25,"station":25,"name":"镇江","km":432.0,"v":230,"load":12.8,"tamb":19.9,"dust":0.49,"wind":0.72,"rh":0.71,"dT":19.78,"T":39.67,"H":0.3676,"s":16.0},{"k":26,"station":26,"name":"丹阳","km":448.0,"v":229,"load":13.5,"tamb":18.5,"dust":0.59,"wind":0.49,"rh":0.65,"dT":20.46,"T":38.97,"H":0.3676,"s":18.0},{"k":27,"station":27,"name":"常州","km":466.0,"v":228,"load":14.0,"tamb":18.2,"dust":0.62,"wind":0.69,"rh":0.72,"dT":21.56,"T":39.72,"H":0.3677,"s":26.0},{"k":28,"station":28,"name":"无锡","km":492.0,"v":227,"load":12.5,"tamb":19.1,"dust":0.4,"wind":0.67,"rh":0.64,"dT":18.72,"T":37.81,"H":0.3677,"s":28.0},{"k":29,"station":29,"name":"苏州","km":520.0,"v":226,"load":12.4,"tamb":18.4,"dust":0.46,"wind":0.82,"rh":0.66,"dT":29.25,"T":47.62,"H":0.3678,"s":0}],"station_now":29,"H_now":0.3678,"obs":{"poly_db":11.5,"wheel_diff":0.59,"pad_mm":10.7,"flange_t":28.3,"taper":0.21,"jump":0.12}},{"id":"CR405","kind":"hot","model":"CR400AF","speed0":290,"load":16.4,"tamb":16.4,"rows":[{"k":0,"station":0,"name":"南京南","km":0.0,"v":290,"load":15.5,"tamb":16.8,"dust":0.48,"wind":0.77,"rh":0.61,"dT":30.09,"T":46.9,"H":0.2521,"s":12.5},{"k":1,"station":1,"name":"紫金山东","km":12.5,"v":289,"load":15.6,"tamb":17.3,"dust":0.5,"wind":0.73,"rh":0.72,"dT":30.79,"T":48.05,"H":0.2522,"s":20.5},{"k":2,"station":2,"name":"句容","km":33.0,"v":288,"load":17.2,"tamb":18.5,"dust":0.52,"wind":1.01,"rh":0.74,"dT":33.91,"T":52.44,"H":0.2524,"s":17.0},{"k":3,"station":3,"name":"溧水","km":50.0,"v":287,"load":16.8,"tamb":17.4,"dust":0.52,"wind":0.82,"rh":0.68,"dT":32.08,"T":49.45,"H":0.2525,"s":12.0},{"k":4,"station":4,"name":"瓦屋山","km":62.0,"v":286,"load":16.3,"tamb":18.3,"dust":0.32,"wind":0.69,"rh":0.74,"dT":31.48,"T":49.76,"H":0.2526,"s":18.0},{"k":5,"station":5,"name":"溧阳","km":80.0,"v":285,"load":16.2,"tamb":18.7,"dust":0.35,"wind":0.88,"rh":0.7,"dT":30.82,"T":49.57,"H":0.2527,"s":20.5},{"k":6,"station":6,"name":"宜兴","km":100.5,"v":284,"load":16.3,"tamb":19.4,"dust":0.45,"wind":1.0,"rh":0.61,"dT":31.36,"T":50.74,"H":0.2529,"s":17.5},{"k":7,"station":7,"name":"长兴","km":118.0,"v":283,"load":15.8,"tamb":19.0,"dust":0.31,"wind":0.84,"rh":0.73,"dT":30.32,"T":49.33,"H":0.253,"s":17.0},{"k":8,"station":8,"name":"湖州","km":135.0,"v":282,"load":17.3,"tamb":18.5,"dust":0.29,"wind":0.91,"rh":0.7,"dT":31.08,"T":49.58,"H":0.2532,"s":23.0},{"k":9,"station":9,"name":"德清","km":158.0,"v":281,"load":16.5,"tamb":19.2,"dust":0.4,"wind":0.68,"rh":0.67,"dT":31.3,"T":50.51,"H":0.2533,"s":14.0},{"k":10,"station":10,"name":"湖州西","km":172.0,"v":280,"load":16.1,"tamb":20.5,"dust":0.4,"wind":0.81,"rh":0.64,"dT":29.69,"T":50.15,"H":0.2534,"s":18.0},{"k":11,"station":11,"name":"安吉","km":190.0,"v":279,"load":15.8,"tamb":20.3,"dust":0.44,"wind":0.9,"rh":0.69,"dT":29.8,"T":50.14,"H":0.2536,"s":22.0},{"k":12,"station":12,"name":"广德","km":212.0,"v":278,"load":16.3,"tamb":18.5,"dust":0.42,"wind":0.78,"rh":0.74,"dT":30.75,"T":49.29,"H":0.2537,"s":16.0},{"k":13,"station":13,"name":"郎溪","km":228.0,"v":277,"load":16.7,"tamb":18.0,"dust":0.37,"wind":0.67,"rh":0.75,"dT":30.63,"T":48.63,"H":0.2538,"s":17.0},{"k":14,"station":14,"name":"宣城","km":245.0,"v":276,"load":15.8,"tamb":18.2,"dust":0.41,"wind":0.96,"rh":0.75,"dT":28.36,"T":46.59,"H":0.254,"s":13.0},{"k":15,"station":15,"name":"湾沚南","km":258.0,"v":275,"load":16.9,"tamb":19.2,"dust":0.54,"wind":0.86,"rh":0.73,"dT":31.08,"T":50.31,"H":0.2541,"s":14.0},{"k":16,"station":16,"name":"芜湖","km":272.0,"v":274,"load":15.8,"tamb":18.4,"dust":0.46,"wind":0.98,"rh":0.72,"dT":29.28,"T":47.69,"H":0.2542,"s":14.0},{"k":17,"station":17,"name":"芜湖北","km":286.0,"v":273,"load":15.9,"tamb":18.4,"dust":0.25,"wind":1.04,"rh":0.67,"dT":29.07,"T":47.43,"H":0.2543,"s":16.0},{"k":18,"station":18,"name":"巢湖东","km":302.0,"v":272,"load":16.8,"tamb":16.2,"dust":0.29,"wind":0.84,"rh":0.66,"dT":28.82,"T":45.0,"H":0.2544,"s":16.0},{"k":19,"station":19,"name":"长临河","km":318.0,"v":271,"load":16.2,"tamb":16.4,"dust":0.34,"wind":0.74,"rh":0.63,"dT":28.64,"T":45.01,"H":0.2545,"s":22.0},{"k":20,"station":20,"name":"合肥南","km":340.0,"v":270,"load":17.0,"tamb":15.3,"dust":0.47,"wind":0.65,"rh":0.71,"dT":28.25,"T":43.56,"H":0.2546,"s":15.0},{"k":21,"station":21,"name":"肥东","km":355.0,"v":269,"load":16.9,"tamb":15.0,"dust":0.47,"wind":0.91,"rh":0.65,"dT":32.5,"T":47.5,"H":0.2547,"s":23.0},{"k":22,"station":22,"name":"全椒","km":378.0,"v":268,"load":16.4,"tamb":15.2,"dust":0.33,"wind":0.77,"rh":0.71,"dT":34.63,"T":49.87,"H":0.2549,"s":17.0},{"k":23,"station":23,"name":"滁州","km":395.0,"v":267,"load":15.5,"tamb":14.3,"dust":0.52,"wind":1.0,"rh":0.75,"dT":36.98,"T":51.28,"H":0.255,"s":15.0},{"k":24,"station":24,"name":"南京北","km":410.0,"v":266,"load":17.3,"tamb":13.8,"dust":0.32,"wind":0.85,"rh":0.63,"dT":41.09,"T":54.91,"H":0.2551,"s":22.0},{"k":25,"station":25,"name":"镇江","km":432.0,"v":230,"load":16.3,"tamb":13.7,"dust":0.34,"wind":0.74,"rh":0.6,"dT":38.91,"T":52.65,"H":0.2552,"s":16.0},{"k":26,"station":26,"name":"丹阳","km":448.0,"v":229,"load":16.7,"tamb":14.2,"dust":0.49,"wind":1.01,"rh":0.72,"dT":41.76,"T":55.94,"H":0.2553,"s":18.0},{"k":27,"station":27,"name":"常州","km":466.0,"v":228,"load":16.3,"tamb":13.3,"dust":0.45,"wind":0.81,"rh":0.76,"dT":43.35,"T":56.61,"H":0.2554,"s":26.0},{"k":28,"station":28,"name":"无锡","km":492.0,"v":227,"load":16.6,"tamb":12.6,"dust":0.31,"wind":0.94,"rh":0.7,"dT":47.49,"T":60.08,"H":0.2555,"s":28.0},{"k":29,"station":29,"name":"苏州","km":520.0,"v":226,"load":16.4,"tamb":14.5,"dust":0.5,"wind":0.78,"rh":0.71,"dT":51.01,"T":65.5,"H":0.2556,"s":0}],"station_now":29,"H_now":0.2556,"obs":{"poly_db":9.3,"wheel_diff":0.29,"pad_mm":9.6,"flange_t":32.5,"taper":0.16,"jump":0.07}},{"id":"CR406","kind":"aging","model":"CR400AF","speed0":310,"load":12.8,"tamb":17.1,"rows":[{"k":0,"station":0,"name":"南京南","km":0.0,"v":310,"load":11.9,"tamb":15.9,"dust":0.1,"wind":0.48,"rh":0.78,"dT":28.15,"T":44.06,"H":0.3639,"s":12.5},{"k":1,"station":1,"name":"紫金山东","km":12.5,"v":309,"load":12.3,"tamb":17.1,"dust":0.37,"wind":0.71,"rh":0.63,"dT":29.12,"T":46.21,"H":0.364,"s":20.5},{"k":2,"station":2,"name":"句容","km":33.0,"v":308,"load":12.6,"tamb":16.9,"dust":0.23,"wind":0.56,"rh":0.67,"dT":29.78,"T":46.69,"H":0.3642,"s":17.0},{"k":3,"station":3,"name":"溧水","km":50.0,"v":307,"load":13.6,"tamb":18.7,"dust":0.15,"wind":0.64,"rh":0.77,"dT":31.19,"T":49.89,"H":0.3644,"s":12.0},{"k":4,"station":4,"name":"瓦屋山","km":62.0,"v":306,"load":12.3,"tamb":19.2,"dust":0.22,"wind":0.4,"rh":0.65,"dT":29.73,"T":48.92,"H":0.3645,"s":18.0},{"k":5,"station":5,"name":"溧阳","km":80.0,"v":305,"load":13.4,"tamb":18.6,"dust":0.13,"wind":0.76,"rh":0.73,"dT":30.6,"T":49.21,"H":0.3647,"s":20.5},{"k":6,"station":6,"name":"宜兴","km":100.5,"v":304,"load":13.5,"tamb":18.4,"dust":0.24,"wind":0.56,"rh":0.77,"dT":29.81,"T":48.25,"H":0.3649,"s":17.5},{"k":7,"station":7,"name":"长兴","km":118.0,"v":303,"load":12.3,"tamb":18.7,"dust":0.11,"wind":0.55,"rh":0.76,"dT":28.76,"T":47.5,"H":0.3651,"s":17.0},{"k":8,"station":8,"name":"湖州","km":135.0,"v":301,"load":13.4,"tamb":19.6,"dust":0.11,"wind":0.7,"rh":0.78,"dT":29.84,"T":49.42,"H":0.3652,"s":23.0},{"k":9,"station":9,"name":"德清","km":158.0,"v":300,"load":12.7,"tamb":20.3,"dust":0.37,"wind":0.61,"rh":0.72,"dT":29.22,"T":49.57,"H":0.3654,"s":14.0},{"k":10,"station":10,"name":"湖州西","km":172.0,"v":299,"load":12.0,"tamb":20.9,"dust":0.23,"wind":0.44,"rh":0.77,"dT":27.44,"T":48.35,"H":0.3656,"s":18.0},{"k":11,"station":11,"name":"安吉","km":190.0,"v":298,"load":12.4,"tamb":19.2,"dust":0.25,"wind":0.41,"rh":0.68,"dT":27.59,"T":46.79,"H":0.3658,"s":22.0},{"k":12,"station":12,"name":"广德","km":212.0,"v":297,"load":13.3,"tamb":18.8,"dust":0.38,"wind":0.36,"rh":0.78,"dT":29.63,"T":48.41,"H":0.366,"s":16.0},{"k":13,"station":13,"name":"郎溪","km":228.0,"v":296,"load":13.1,"tamb":18.8,"dust":0.25,"wind":0.5,"rh":0.63,"dT":28.22,"T":47.03,"H":0.3661,"s":17.0},{"k":14,"station":14,"name":"宣城","km":245.0,"v":295,"load":12.8,"tamb":19.0,"dust":0.25,"wind":0.37,"rh":0.68,"dT":28.36,"T":47.32,"H":0.3663,"s":13.0},{"k":15,"station":15,"name":"湾沚南","km":258.0,"v":294,"load":12.6,"tamb":18.7,"dust":0.16,"wind":0.36,"rh":0.77,"dT":27.55,"T":46.25,"H":0.3664,"s":14.0},{"k":16,"station":16,"name":"芜湖","km":272.0,"v":293,"load":11.8,"tamb":18.8,"dust":0.29,"wind":0.48,"rh":0.63,"dT":25.98,"T":44.8,"H":0.3665,"s":14.0},{"k":17,"station":17,"name":"芜湖北","km":286.0,"v":292,"load":12.3,"tamb":17.4,"dust":0.19,"wind":0.38,"rh":0.73,"dT":26.78,"T":44.14,"H":0.3666,"s":16.0},{"k":18,"station":18,"name":"巢湖东","km":302.0,"v":291,"load":12.0,"tamb":16.8,"dust":0.34,"wind":0.43,"rh":0.69,"dT":27.27,"T":44.05,"H":0.3668,"s":16.0},{"k":19,"station":19,"name":"长临河","km":318.0,"v":290,"load":11.9,"tamb":17.2,"dust":0.19,"wind":0.46,"rh":0.67,"dT":25.49,"T":42.69,"H":0.3669,"s":22.0},{"k":20,"station":20,"name":"合肥南","km":340.0,"v":289,"load":12.9,"tamb":15.9,"dust":0.19,"wind":0.48,"rh":0.69,"dT":26.25,"T":42.1,"H":0.3671,"s":15.0},{"k":21,"station":21,"name":"肥东","km":355.0,"v":288,"load":13.2,"tamb":16.1,"dust":0.31,"wind":0.71,"rh":0.72,"dT":27.83,"T":43.97,"H":0.3672,"s":23.0},{"k":22,"station":22,"name":"全椒","km":378.0,"v":286,"load":12.5,"tamb":14.7,"dust":0.38,"wind":0.7,"rh":0.71,"dT":26.1,"T":40.83,"H":0.3674,"s":17.0},{"k":23,"station":23,"name":"滁州","km":395.0,"v":285,"load":12.6,"tamb":15.6,"dust":0.22,"wind":0.74,"rh":0.72,"dT":26.26,"T":41.82,"H":0.3676,"s":15.0},{"k":24,"station":24,"name":"南京北","km":410.0,"v":284,"load":12.4,"tamb":16.0,"dust":0.17,"wind":0.56,"rh":0.69,"dT":25.61,"T":41.6,"H":0.3677,"s":22.0},{"k":25,"station":25,"name":"镇江","km":432.0,"v":248,"load":13.3,"tamb":13.7,"dust":0.33,"wind":0.64,"rh":0.7,"dT":21.69,"T":35.39,"H":0.3678,"s":16.0},{"k":26,"station":26,"name":"丹阳","km":448.0,"v":247,"load":13.6,"tamb":14.2,"dust":0.38,"wind":0.59,"rh":0.64,"dT":22.44,"T":36.67,"H":0.3679,"s":18.0},{"k":27,"station":27,"name":"常州","km":466.0,"v":246,"load":12.0,"tamb":13.7,"dust":0.36,"wind":0.42,"rh":0.78,"dT":21.08,"T":34.81,"H":0.3681,"s":26.0},{"k":28,"station":28,"name":"无锡","km":492.0,"v":245,"load":13.0,"tamb":14.5,"dust":0.29,"wind":0.62,"rh":0.68,"dT":20.58,"T":35.11,"H":0.3682,"s":28.0},{"k":29,"station":29,"name":"苏州","km":520.0,"v":244,"load":13.1,"tamb":15.3,"dust":0.27,"wind":0.75,"rh":0.68,"dT":22.12,"T":37.44,"H":0.3684,"s":0}],"station_now":29,"H_now":0.3684,"obs":{"poly_db":11.4,"wheel_diff":0.65,"pad_mm":13.9,"flange_t":31.2,"taper":0.19,"jump":0.08}},{"id":"CR407","kind":"polygon","model":"CR400AF","speed0":300,"load":16.5,"tamb":19.5,"rows":[{"k":0,"station":0,"name":"南京南","km":0.0,"v":300,"load":15.9,"tamb":20.5,"dust":0.84,"wind":0.54,"rh":0.86,"dT":33.18,"T":53.7,"H":0.2339,"s":12.5},{"k":1,"station":1,"name":"紫金山东","km":12.5,"v":299,"load":17.4,"tamb":20.4,"dust":0.66,"wind":0.58,"rh":0.71,"dT":34.08,"T":54.43,"H":0.2341,"s":20.5},{"k":2,"station":2,"name":"句容","km":33.0,"v":298,"load":16.6,"tamb":19.5,"dust":0.86,"wind":0.51,"rh":0.84,"dT":34.67,"T":54.17,"H":0.2344,"s":17.0},{"k":3,"station":3,"name":"溧水","km":50.0,"v":297,"load":17.0,"tamb":20.4,"dust":0.58,"wind":0.6,"rh":0.85,"dT":34.75,"T":55.13,"H":0.2346,"s":12.0},{"k":4,"station":4,"name":"瓦屋山","km":62.0,"v":296,"load":17.3,"tamb":20.6,"dust":0.63,"wind":0.7,"rh":0.79,"dT":33.69,"T":54.29,"H":0.2347,"s":18.0},{"k":5,"station":5,"name":"溧阳","km":80.0,"v":295,"load":17.1,"tamb":21.7,"dust":0.6,"wind":0.52,"rh":0.76,"dT":33.39,"T":55.06,"H":0.2349,"s":20.5},{"k":6,"station":6,"name":"宜兴","km":100.5,"v":294,"load":15.5,"tamb":22.1,"dust":0.76,"wind":0.59,"rh":0.81,"dT":32.44,"T":54.52,"H":0.2352,"s":17.5},{"k":7,"station":7,"name":"长兴","km":118.0,"v":293,"load":17.2,"tamb":21.7,"dust":0.6,"wind":0.79,"rh":0.82,"dT":34.72,"T":56.46,"H":0.2354,"s":17.0},{"k":8,"station":8,"name":"湖州","km":135.0,"v":292,"load":15.6,"tamb":21.6,"dust":0.75,"wind":0.59,"rh":0.77,"dT":32.62,"T":54.27,"H":0.2356,"s":23.0},{"k":9,"station":9,"name":"德清","km":158.0,"v":291,"load":16.4,"tamb":22.3,"dust":0.71,"wind":0.58,"rh":0.81,"dT":33.33,"T":55.59,"H":0.2359,"s":14.0},{"k":10,"station":10,"name":"湖州西","km":172.0,"v":290,"load":16.1,"tamb":22.8,"dust":0.82,"wind":0.83,"rh":0.71,"dT":32.69,"T":55.5,"H":0.236,"s":18.0},{"k":11,"station":11,"name":"安吉","km":190.0,"v":289,"load":16.4,"tamb":21.8,"dust":0.67,"wind":0.7,"rh":0.82,"dT":32.79,"T":54.62,"H":0.2362,"s":22.0},{"k":12,"station":12,"name":"广德","km":212.0,"v":288,"load":15.8,"tamb":21.1,"dust":0.79,"wind":0.58,"rh":0.76,"dT":31.56,"T":52.64,"H":0.2365,"s":16.0},{"k":13,"station":13,"name":"郎溪","km":228.0,"v":287,"load":16.4,"tamb":22.0,"dust":0.59,"wind":0.65,"rh":0.82,"dT":31.56,"T":53.52,"H":0.2367,"s":17.0},{"k":14,"station":14,"name":"宣城","km":245.0,"v":286,"load":17.0,"tamb":20.9,"dust":0.78,"wind":0.54,"rh":0.72,"dT":31.51,"T":52.41,"H":0.2368,"s":13.0},{"k":15,"station":15,"name":"湾沚南","km":258.0,"v":284,"load":16.6,"tamb":20.1,"dust":0.75,"wind":0.72,"rh":0.79,"dT":32.37,"T":52.52,"H":0.237,"s":14.0},{"k":16,"station":16,"name":"芜湖","km":272.0,"v":283,"load":17.2,"tamb":20.2,"dust":0.72,"wind":0.64,"rh":0.86,"dT":33.05,"T":53.2,"H":0.2371,"s":14.0},{"k":17,"station":17,"name":"芜湖北","km":286.0,"v":282,"load":16.2,"tamb":19.6,"dust":0.87,"wind":0.7,"rh":0.71,"dT":31.72,"T":51.33,"H":0.2373,"s":16.0},{"k":18,"station":18,"name":"巢湖东","km":302.0,"v":281,"load":16.0,"tamb":19.0,"dust":0.63,"wind":0.57,"rh":0.83,"dT":30.99,"T":49.99,"H":0.2375,"s":16.0},{"k":19,"station":19,"name":"长临河","km":318.0,"v":280,"load":15.6,"tamb":20.5,"dust":0.68,"wind":0.54,"rh":0.72,"dT":30.31,"T":50.79,"H":0.2376,"s":22.0},{"k":20,"station":20,"name":"合肥南","km":340.0,"v":279,"load":17.1,"tamb":19.7,"dust":0.8,"wind":0.86,"rh":0.76,"dT":32.24,"T":51.96,"H":0.2379,"s":15.0},{"k":21,"station":21,"name":"肥东","km":355.0,"v":278,"load":15.7,"tamb":17.7,"dust":0.7,"wind":0.51,"rh":0.78,"dT":30.08,"T":47.77,"H":0.238,"s":23.0},{"k":22,"station":22,"name":"全椒","km":378.0,"v":277,"load":17.4,"tamb":17.5,"dust":0.67,"wind":0.6,"rh":0.86,"dT":30.37,"T":47.89,"H":0.2382,"s":17.0},{"k":23,"station":23,"name":"滁州","km":395.0,"v":276,"load":15.8,"tamb":18.7,"dust":0.82,"wind":0.79,"rh":0.81,"dT":30.02,"T":48.75,"H":0.2384,"s":15.0},{"k":24,"station":24,"name":"南京北","km":410.0,"v":275,"load":17.3,"tamb":16.5,"dust":0.79,"wind":0.7,"rh":0.73,"dT":31.35,"T":47.85,"H":0.2386,"s":22.0},{"k":25,"station":25,"name":"镇江","km":432.0,"v":239,"load":16.9,"tamb":17.2,"dust":0.63,"wind":0.51,"rh":0.84,"dT":25.12,"T":42.32,"H":0.2388,"s":16.0},{"k":26,"station":26,"name":"丹阳","km":448.0,"v":238,"load":16.3,"tamb":17.7,"dust":0.69,"wind":0.73,"rh":0.82,"dT":25.29,"T":42.95,"H":0.2389,"s":18.0},{"k":27,"station":27,"name":"常州","km":466.0,"v":237,"load":15.8,"tamb":16.9,"dust":0.58,"wind":0.57,"rh":0.81,"dT":23.84,"T":40.7,"H":0.239,"s":26.0},{"k":28,"station":28,"name":"无锡","km":492.0,"v":236,"load":17.2,"tamb":16.4,"dust":0.64,"wind":0.67,"rh":0.76,"dT":24.57,"T":41.0,"H":0.2392,"s":28.0},{"k":29,"station":29,"name":"苏州","km":520.0,"v":235,"load":16.7,"tamb":16.0,"dust":0.69,"wind":0.73,"rh":0.84,"dT":23.61,"T":39.63,"H":0.2394,"s":0}],"station_now":29,"H_now":0.2394,"obs":{"poly_db":22.1,"wheel_diff":0.52,"pad_mm":11.8,"flange_t":30.2,"taper":0.15,"jump":0.26}},{"id":"CR408","kind":"hot","model":"CR400AF","speed0":300,"load":17.3,"tamb":17.1,"rows":[{"k":0,"station":0,"name":"南京南","km":0.0,"v":300,"load":17.4,"tamb":18.0,"dust":0.09,"wind":0.7,"rh":0.37,"dT":33.23,"T":51.21,"H":0.4081,"s":12.5},{"k":1,"station":1,"name":"紫金山东","km":12.5,"v":299,"load":18.3,"tamb":17.3,"dust":0.04,"wind":0.55,"rh":0.41,"dT":34.4,"T":51.7,"H":0.4082,"s":20.5},{"k":2,"station":2,"name":"句容","km":33.0,"v":298,"load":17.0,"tamb":19.0,"dust":0.29,"wind":0.55,"rh":0.4,"dT":32.55,"T":51.55,"H":0.4083,"s":17.0},{"k":3,"station":3,"name":"溧水","km":50.0,"v":297,"load":16.6,"tamb":18.2,"dust":0.24,"wind":0.64,"rh":0.35,"dT":32.83,"T":51.03,"H":0.4084,"s":12.0},{"k":4,"station":4,"name":"瓦屋山","km":62.0,"v":296,"load":18.0,"tamb":18.6,"dust":0.11,"wind":0.81,"rh":0.29,"dT":32.57,"T":51.2,"H":0.4085,"s":18.0},{"k":5,"station":5,"name":"溧阳","km":80.0,"v":295,"load":16.9,"tamb":18.6,"dust":0.09,"wind":0.69,"rh":0.39,"dT":31.95,"T":50.6,"H":0.4086,"s":20.5},{"k":6,"station":6,"name":"宜兴","km":100.5,"v":294,"load":17.3,"tamb":19.0,"dust":0.2,"wind":0.53,"rh":0.39,"dT":32.81,"T":51.77,"H":0.4087,"s":17.5},{"k":7,"station":7,"name":"长兴","km":118.0,"v":293,"load":17.3,"tamb":18.8,"dust":0.05,"wind":0.72,"rh":0.36,"dT":32.4,"T":51.16,"H":0.4088,"s":17.0},{"k":8,"station":8,"name":"湖州","km":135.0,"v":292,"load":18.2,"tamb":19.6,"dust":0.23,"wind":0.83,"rh":0.33,"dT":33.54,"T":53.18,"H":0.4089,"s":23.0},{"k":9,"station":9,"name":"德清","km":158.0,"v":291,"load":17.9,"tamb":19.4,"dust":0.03,"wind":0.65,"rh":0.39,"dT":32.61,"T":52.02,"H":0.4091,"s":14.0},{"k":10,"station":10,"name":"湖州西","km":172.0,"v":290,"load":18.0,"tamb":21.0,"dust":0.01,"wind":0.8,"rh":0.3,"dT":33.73,"T":54.69,"H":0.4091,"s":18.0},{"k":11,"station":11,"name":"安吉","km":190.0,"v":289,"load":17.2,"tamb":20.1,"dust":0.18,"wind":0.85,"rh":0.29,"dT":30.99,"T":51.08,"H":0.4092,"s":22.0},{"k":12,"station":12,"name":"广德","km":212.0,"v":288,"load":17.6,"tamb":20.2,"dust":0.09,"wind":0.85,"rh":0.36,"dT":32.62,"T":52.86,"H":0.4094,"s":16.0},{"k":13,"station":13,"name":"郎溪","km":228.0,"v":287,"load":16.6,"tamb":20.7,"dust":0.13,"wind":0.69,"rh":0.35,"dT":30.62,"T":51.34,"H":0.4095,"s":17.0},{"k":14,"station":14,"name":"宣城","km":245.0,"v":286,"load":17.3,"tamb":18.3,"dust":0.09,"wind":0.8,"rh":0.32,"dT":31.2,"T":49.5,"H":0.4096,"s":13.0},{"k":15,"station":15,"name":"湾沚南","km":258.0,"v":284,"load":17.0,"tamb":17.7,"dust":0.11,"wind":0.51,"rh":0.36,"dT":29.94,"T":47.65,"H":0.4096,"s":14.0},{"k":16,"station":16,"name":"芜湖","km":272.0,"v":283,"load":18.1,"tamb":19.0,"dust":0.19,"wind":0.85,"rh":0.28,"dT":32.17,"T":51.17,"H":0.4097,"s":14.0},{"k":17,"station":17,"name":"芜湖北","km":286.0,"v":282,"load":18.0,"tamb":18.6,"dust":0.03,"wind":0.69,"rh":0.35,"dT":31.37,"T":50.0,"H":0.4098,"s":16.0},{"k":18,"station":18,"name":"巢湖东","km":302.0,"v":281,"load":17.2,"tamb":18.1,"dust":0.04,"wind":0.58,"rh":0.33,"dT":29.82,"T":47.93,"H":0.4099,"s":16.0},{"k":19,"station":19,"name":"长临河","km":318.0,"v":280,"load":18.2,"tamb":16.4,"dust":0.25,"wind":0.52,"rh":0.33,"dT":31.22,"T":47.64,"H":0.4099,"s":22.0},{"k":20,"station":20,"name":"合肥南","km":340.0,"v":279,"load":17.4,"tamb":17.3,"dust":0.19,"wind":0.84,"rh":0.3,"dT":30.55,"T":47.89,"H":0.4101,"s":15.0},{"k":21,"station":21,"name":"肥东","km":355.0,"v":278,"load":17.9,"tamb":16.1,"dust":0.12,"wind":0.53,"rh":0.33,"dT":33.37,"T":49.45,"H":0.4101,"s":23.0},{"k":22,"station":22,"name":"全椒","km":378.0,"v":277,"load":17.8,"tamb":16.1,"dust":0.09,"wind":0.61,"rh":0.29,"dT":36.2,"T":52.31,"H":0.4103,"s":17.0},{"k":23,"station":23,"name":"滁州","km":395.0,"v":276,"load":17.8,"tamb":15.4,"dust":0.29,"wind":0.7,"rh":0.29,"dT":39.12,"T":54.54,"H":0.4103,"s":15.0},{"k":24,"station":24,"name":"南京北","km":410.0,"v":275,"load":16.7,"tamb":14.8,"dust":0.26,"wind":0.51,"rh":0.36,"dT":40.39,"T":55.21,"H":0.4104,"s":22.0},{"k":25,"station":25,"name":"镇江","km":432.0,"v":239,"load":16.3,"tamb":13.6,"dust":0.03,"wind":0.53,"rh":0.28,"dT":38.74,"T":52.31,"H":0.4105,"s":16.0},{"k":26,"station":26,"name":"丹阳","km":448.0,"v":238,"load":18.2,"tamb":13.9,"dust":0.04,"wind":0.68,"rh":0.35,"dT":42.56,"T":56.45,"H":0.4106,"s":18.0},{"k":27,"station":27,"name":"常州","km":466.0,"v":237,"load":18.1,"tamb":13.5,"dust":0.23,"wind":0.81,"rh":0.33,"dT":45.86,"T":59.4,"H":0.4106,"s":26.0},{"k":28,"station":28,"name":"无锡","km":492.0,"v":236,"load":16.5,"tamb":14.8,"dust":0.03,"wind":0.61,"rh":0.31,"dT":47.66,"T":62.45,"H":0.4107,"s":28.0},{"k":29,"station":29,"name":"苏州","km":520.0,"v":235,"load":17.6,"tamb":14.2,"dust":0.07,"wind":0.82,"rh":0.31,"dT":50.36,"T":64.57,"H":0.4108,"s":0}],"station_now":29,"H_now":0.4108,"obs":{"poly_db":10.3,"wheel_diff":0.27,"pad_mm":12.4,"flange_t":32.9,"taper":0.19,"jump":0.1}},{"id":"CR409","kind":"aging","model":"CR400AF","speed0":300,"load":12.6,"tamb":25.9,"rows":[{"k":0,"station":0,"name":"南京南","km":0.0,"v":300,"load":11.8,"tamb":25.9,"dust":0.62,"wind":0.32,"rh":0.79,"dT":30.64,"T":56.52,"H":0.2202,"s":12.5},{"k":1,"station":1,"name":"紫金山东","km":12.5,"v":299,"load":13.3,"tamb":26.0,"dust":0.66,"wind":0.34,"rh":0.84,"dT":31.31,"T":57.36,"H":0.2204,"s":20.5},{"k":2,"station":2,"name":"句容","km":33.0,"v":298,"load":13.3,"tamb":26.2,"dust":0.47,"wind":0.35,"rh":0.81,"dT":30.61,"T":56.81,"H":0.2207,"s":17.0},{"k":3,"station":3,"name":"溧水","km":50.0,"v":297,"load":12.3,"tamb":27.0,"dust":0.48,"wind":0.49,"rh":0.79,"dT":29.94,"T":56.89,"H":0.221,"s":12.0},{"k":4,"station":4,"name":"瓦屋山","km":62.0,"v":296,"load":13.0,"tamb":26.9,"dust":0.7,"wind":0.42,"rh":0.88,"dT":31.12,"T":58.0,"H":0.2212,"s":18.0},{"k":5,"station":5,"name":"溧阳","km":80.0,"v":295,"load":13.5,"tamb":27.1,"dust":0.77,"wind":0.63,"rh":0.78,"dT":30.43,"T":57.51,"H":0.2215,"s":20.5},{"k":6,"station":6,"name":"宜兴","km":100.5,"v":294,"load":12.5,"tamb":29.1,"dust":0.53,"wind":0.5,"rh":0.9,"dT":29.89,"T":59.04,"H":0.2218,"s":17.5},{"k":7,"station":7,"name":"长兴","km":118.0,"v":293,"load":13.3,"tamb":28.1,"dust":0.59,"wind":0.61,"rh":0.74,"dT":31.36,"T":59.48,"H":0.2221,"s":17.0},{"k":8,"station":8,"name":"湖州","km":135.0,"v":292,"load":12.2,"tamb":29.8,"dust":0.57,"wind":0.46,"rh":0.89,"dT":29.61,"T":59.43,"H":0.2224,"s":23.0},{"k":9,"station":9,"name":"德清","km":158.0,"v":291,"load":13.5,"tamb":29.5,"dust":0.65,"wind":0.44,"rh":0.86,"dT":31.31,"T":60.83,"H":0.2227,"s":14.0},{"k":10,"station":10,"name":"湖州西","km":172.0,"v":290,"load":12.1,"tamb":30.0,"dust":0.55,"wind":0.33,"rh":0.89,"dT":27.47,"T":57.52,"H":0.223,"s":18.0},{"k":11,"station":11,"name":"安吉","km":190.0,"v":289,"load":12.6,"tamb":29.6,"dust":0.63,"wind":0.3,"rh":0.83,"dT":29.34,"T":58.9,"H":0.2232,"s":22.0},{"k":12,"station":12,"name":"广德","km":212.0,"v":288,"load":13.3,"tamb":29.0,"dust":0.76,"wind":0.56,"rh":0.87,"dT":29.47,"T":58.48,"H":0.2236,"s":16.0},{"k":13,"station":13,"name":"郎溪","km":228.0,"v":287,"load":13.6,"tamb":28.5,"dust":0.61,"wind":0.56,"rh":0.84,"dT":29.87,"T":58.38,"H":0.2238,"s":17.0},{"k":14,"station":14,"name":"宣城","km":245.0,"v":286,"load":13.0,"tamb":29.1,"dust":0.76,"wind":0.43,"rh":0.83,"dT":29.64,"T":58.71,"H":0.2241,"s":13.0},{"k":15,"station":15,"name":"湾沚南","km":258.0,"v":284,"load":12.0,"tamb":27.9,"dust":0.72,"wind":0.49,"rh":0.75,"dT":26.89,"T":54.84,"H":0.2243,"s":14.0},{"k":16,"station":16,"name":"芜湖","km":272.0,"v":283,"load":13.0,"tamb":27.4,"dust":0.72,"wind":0.63,"rh":0.87,"dT":28.6,"T":56.04,"H":0.2245,"s":14.0},{"k":17,"station":17,"name":"芜湖北","km":286.0,"v":282,"load":12.6,"tamb":26.6,"dust":0.49,"wind":0.33,"rh":0.75,"dT":26.9,"T":53.54,"H":0.2247,"s":16.0},{"k":18,"station":18,"name":"巢湖东","km":302.0,"v":281,"load":13.3,"tamb":27.1,"dust":0.54,"wind":0.5,"rh":0.9,"dT":29.54,"T":56.6,"H":0.2249,"s":16.0},{"k":19,"station":19,"name":"长临河","km":318.0,"v":280,"load":11.6,"tamb":24.7,"dust":0.54,"wind":0.61,"rh":0.86,"dT":26.95,"T":51.63,"H":0.2251,"s":22.0},{"k":20,"station":20,"name":"合肥南","km":340.0,"v":279,"load":12.9,"tamb":24.2,"dust":0.5,"wind":0.65,"rh":0.84,"dT":28.07,"T":52.25,"H":0.2254,"s":15.0},{"k":21,"station":21,"name":"肥东","km":355.0,"v":278,"load":12.5,"tamb":24.3,"dust":0.68,"wind":0.39,"rh":0.77,"dT":27.11,"T":51.38,"H":0.2256,"s":23.0},{"k":22,"station":22,"name":"全椒","km":378.0,"v":277,"load":11.6,"tamb":24.2,"dust":0.66,"wind":0.49,"rh":0.77,"dT":25.36,"T":49.6,"H":0.2259,"s":17.0},{"k":23,"station":23,"name":"滁州","km":395.0,"v":276,"load":12.0,"tamb":24.0,"dust":0.74,"wind":0.48,"rh":0.87,"dT":26.95,"T":50.94,"H":0.2261,"s":15.0},{"k":24,"station":24,"name":"南京北","km":410.0,"v":275,"load":13.1,"tamb":23.0,"dust":0.48,"wind":0.43,"rh":0.8,"dT":27.47,"T":50.52,"H":0.2263,"s":22.0},{"k":25,"station":25,"name":"镇江","km":432.0,"v":239,"load":12.5,"tamb":23.2,"dust":0.51,"wind":0.6,"rh":0.79,"dT":22.55,"T":45.72,"H":0.2266,"s":16.0},{"k":26,"station":26,"name":"丹阳","km":448.0,"v":238,"load":12.3,"tamb":24.1,"dust":0.56,"wind":0.45,"rh":0.82,"dT":22.11,"T":46.24,"H":0.2267,"s":18.0},{"k":27,"station":27,"name":"常州","km":466.0,"v":237,"load":12.7,"tamb":22.7,"dust":0.6,"wind":0.62,"rh":0.84,"dT":21.92,"T":44.6,"H":0.2269,"s":26.0},{"k":28,"station":28,"name":"无锡","km":492.0,"v":236,"load":12.9,"tamb":22.5,"dust":0.6,"wind":0.55,"rh":0.82,"dT":21.48,"T":44.0,"H":0.2271,"s":28.0},{"k":29,"station":29,"name":"苏州","km":520.0,"v":235,"load":13.4,"tamb":23.7,"dust":0.7,"wind":0.53,"rh":0.76,"dT":21.84,"T":45.52,"H":0.2273,"s":0}],"station_now":29,"H_now":0.2273,"obs":{"poly_db":10.6,"wheel_diff":0.58,"pad_mm":10.2,"flange_t":29.4,"taper":0.12,"jump":0.07}},{"id":"CR410","kind":"sensor","model":"CR400AF","speed0":250,"load":15.5,"tamb":23.2,"rows":[{"k":0,"station":0,"name":"南京南","km":0.0,"v":250,"load":15.0,"tamb":23.7,"dust":0.44,"wind":0.47,"rh":0.59,"dT":25.18,"T":48.84,"H":0.2142,"s":12.5},{"k":1,"station":1,"name":"紫金山东","km":12.5,"v":249,"load":15.5,"tamb":24.3,"dust":0.54,"wind":0.63,"rh":0.49,"dT":25.83,"T":50.11,"H":0.2143,"s":20.5},{"k":2,"station":2,"name":"句容","km":33.0,"v":248,"load":16.5,"tamb":23.4,"dust":0.62,"wind":0.56,"rh":0.61,"dT":28.25,"T":51.64,"H":0.2144,"s":17.0},{"k":3,"station":3,"name":"溧水","km":50.0,"v":247,"load":14.7,"tamb":25.3,"dust":0.61,"wind":0.48,"rh":0.58,"dT":25.32,"T":50.6,"H":0.2145,"s":12.0},{"k":4,"station":4,"name":"瓦屋山","km":62.0,"v":247,"load":14.6,"tamb":24.0,"dust":0.55,"wind":0.46,"rh":0.52,"dT":24.88,"T":48.85,"H":0.2146,"s":18.0},{"k":5,"station":5,"name":"溧阳","km":80.0,"v":246,"load":15.0,"tamb":24.9,"dust":0.41,"wind":0.56,"rh":0.59,"dT":25.91,"T":50.82,"H":0.2147,"s":20.5},{"k":6,"station":6,"name":"宜兴","km":100.5,"v":245,"load":15.2,"tamb":25.3,"dust":0.52,"wind":0.5,"rh":0.55,"dT":24.61,"T":49.9,"H":0.2149,"s":17.5},{"k":7,"station":7,"name":"长兴","km":118.0,"v":244,"load":14.7,"tamb":25.3,"dust":0.52,"wind":0.41,"rh":0.51,"dT":24.63,"T":49.91,"H":0.215,"s":17.0},{"k":8,"station":8,"name":"湖州","km":135.0,"v":243,"load":14.7,"tamb":25.8,"dust":0.48,"wind":0.62,"rh":0.52,"dT":24.57,"T":50.41,"H":0.2151,"s":23.0},{"k":9,"station":9,"name":"德清","km":158.0,"v":242,"load":15.0,"tamb":25.2,"dust":0.59,"wind":0.58,"rh":0.61,"dT":24.37,"T":49.61,"H":0.2152,"s":14.0},{"k":10,"station":10,"name":"湖州西","km":172.0,"v":241,"load":15.2,"tamb":25.7,"dust":0.62,"wind":0.43,"rh":0.5,"dT":24.62,"T":50.34,"H":0.2153,"s":18.0},{"k":11,"station":11,"name":"安吉","km":190.0,"v":241,"load":15.6,"tamb":26.3,"dust":0.55,"wind":0.51,"rh":0.51,"dT":24.1,"T":50.35,"H":0.2154,"s":22.0},{"k":12,"station":12,"name":"广德","km":212.0,"v":240,"load":14.6,"tamb":26.7,"dust":0.4,"wind":0.39,"rh":0.6,"dT":24.23,"T":50.9,"H":0.2156,"s":16.0},{"k":13,"station":13,"name":"郎溪","km":228.0,"v":239,"load":14.9,"tamb":25.1,"dust":0.38,"wind":0.28,"rh":0.48,"dT":22.88,"T":48.0,"H":0.2157,"s":17.0},{"k":14,"station":14,"name":"宣城","km":245.0,"v":238,"load":15.5,"tamb":24.6,"dust":0.54,"wind":0.24,"rh":0.57,"dT":23.13,"T":47.75,"H":0.2158,"s":13.0},{"k":15,"station":15,"name":"湾沚南","km":258.0,"v":237,"load":16.2,"tamb":24.1,"dust":0.5,"wind":0.45,"rh":0.48,"dT":24.04,"T":48.17,"H":0.2158,"s":14.0},{"k":16,"station":16,"name":"芜湖","km":272.0,"v":236,"load":16.4,"tamb":25.5,"dust":0.53,"wind":0.51,"rh":0.52,"dT":25.29,"T":50.84,"H":0.2159,"s":14.0},{"k":17,"station":17,"name":"芜湖北","km":286.0,"v":235,"load":15.9,"tamb":24.0,"dust":0.55,"wind":0.45,"rh":0.53,"dT":23.8,"T":47.77,"H":0.216,"s":16.0},{"k":18,"station":18,"name":"巢湖东","km":302.0,"v":234,"load":16.0,"tamb":23.6,"dust":0.42,"wind":0.5,"rh":0.57,"dT":23.08,"T":46.63,"H":0.2161,"s":16.0},{"k":19,"station":19,"name":"长临河","km":318.0,"v":234,"load":16.2,"tamb":22.6,"dust":0.42,"wind":0.63,"rh":0.53,"dT":24.0,"T":46.56,"H":0.2162,"s":22.0},{"k":20,"station":20,"name":"合肥南","km":340.0,"v":233,"load":15.8,"tamb":21.6,"dust":0.6,"wind":0.53,"rh":0.53,"dT":23.84,"T":45.46,"H":0.2163,"s":15.0},{"k":21,"station":21,"name":"肥东","km":355.0,"v":232,"load":15.8,"tamb":22.0,"dust":0.46,"wind":0.49,"rh":0.59,"dT":23.79,"T":45.83,"H":0.2164,"s":23.0},{"k":22,"station":22,"name":"全椒","km":378.0,"v":231,"load":16.5,"tamb":22.7,"dust":0.61,"wind":0.43,"rh":0.58,"dT":23.21,"T":45.87,"H":0.2165,"s":17.0},{"k":23,"station":23,"name":"滁州","km":395.0,"v":230,"load":16.1,"tamb":21.8,"dust":0.61,"wind":0.38,"rh":0.53,"dT":23.49,"T":45.29,"H":0.2166,"s":15.0},{"k":24,"station":24,"name":"南京北","km":410.0,"v":229,"load":16.4,"tamb":20.0,"dust":0.48,"wind":0.58,"rh":0.52,"dT":23.11,"T":43.07,"H":0.2167,"s":22.0},{"k":25,"station":25,"name":"镇江","km":432.0,"v":193,"load":14.7,"tamb":21.7,"dust":0.44,"wind":0.57,"rh":0.61,"dT":16.67,"T":38.34,"H":0.2168,"s":16.0},{"k":26,"station":26,"name":"丹阳","km":448.0,"v":193,"load":16.1,"tamb":21.5,"dust":0.51,"wind":0.53,"rh":0.54,"dT":18.59,"T":40.05,"H":0.2169,"s":18.0},{"k":27,"station":27,"name":"常州","km":466.0,"v":192,"load":14.8,"tamb":21.4,"dust":0.47,"wind":0.31,"rh":0.54,"dT":18.01,"T":39.4,"H":0.217,"s":26.0},{"k":28,"station":28,"name":"无锡","km":492.0,"v":191,"load":15.5,"tamb":19.9,"dust":0.53,"wind":0.58,"rh":0.55,"dT":16.97,"T":36.92,"H":0.217,"s":28.0},{"k":29,"station":29,"name":"苏州","km":520.0,"v":190,"load":16.0,"tamb":19.2,"dust":0.58,"wind":0.44,"rh":0.53,"dT":26.06,"T":45.23,"H":0.2171,"s":0}],"station_now":29,"H_now":0.2171,"obs":{"poly_db":11.2,"wheel_diff":0.64,"pad_mm":9.5,"flange_t":31.7,"taper":0.2,"jump":0.08}},{"id":"CR411","kind":"healthy","model":"CR400AF","speed0":310,"load":13.8,"tamb":16.6,"rows":[{"k":0,"station":0,"name":"南京南","km":0.0,"v":310,"load":14.8,"tamb":16.2,"dust":0.43,"wind":0.55,"rh":0.69,"dT":32.91,"T":49.15,"H":0.4084,"s":12.5},{"k":1,"station":1,"name":"紫金山东","km":12.5,"v":309,"load":14.5,"tamb":16.3,"dust":0.41,"wind":0.33,"rh":0.72,"dT":31.52,"T":47.79,"H":0.4085,"s":20.5},{"k":2,"station":2,"name":"句容","km":33.0,"v":308,"load":14.7,"tamb":18.2,"dust":0.49,"wind":0.4,"rh":0.67,"dT":31.15,"T":49.31,"H":0.4086,"s":17.0},{"k":3,"station":3,"name":"溧水","km":50.0,"v":307,"load":13.8,"tamb":18.6,"dust":0.45,"wind":0.3,"rh":0.68,"dT":30.98,"T":49.55,"H":0.4087,"s":12.0},{"k":4,"station":4,"name":"瓦屋山","km":62.0,"v":306,"load":13.0,"tamb":19.1,"dust":0.61,"wind":0.39,"rh":0.66,"dT":29.88,"T":48.97,"H":0.4088,"s":18.0},{"k":5,"station":5,"name":"溧阳","km":80.0,"v":305,"load":13.5,"tamb":17.7,"dust":0.49,"wind":0.58,"rh":0.72,"dT":30.69,"T":48.42,"H":0.4089,"s":20.5},{"k":6,"station":6,"name":"宜兴","km":100.5,"v":304,"load":13.3,"tamb":19.7,"dust":0.49,"wind":0.59,"rh":0.67,"dT":30.37,"T":50.02,"H":0.409,"s":17.5},{"k":7,"station":7,"name":"长兴","km":118.0,"v":303,"load":13.2,"tamb":20.3,"dust":0.63,"wind":0.4,"rh":0.65,"dT":29.77,"T":50.1,"H":0.4091,"s":17.0},{"k":8,"station":8,"name":"湖州","km":135.0,"v":301,"load":14.6,"tamb":18.4,"dust":0.56,"wind":0.51,"rh":0.64,"dT":31.16,"T":49.55,"H":0.4092,"s":23.0},{"k":9,"station":9,"name":"德清","km":158.0,"v":300,"load":14.0,"tamb":19.0,"dust":0.63,"wind":0.43,"rh":0.72,"dT":29.66,"T":48.71,"H":0.4093,"s":14.0},{"k":10,"station":10,"name":"湖州西","km":172.0,"v":299,"load":13.9,"tamb":19.1,"dust":0.58,"wind":0.31,"rh":0.66,"dT":30.02,"T":49.17,"H":0.4094,"s":18.0},{"k":11,"station":11,"name":"安吉","km":190.0,"v":298,"load":14.1,"tamb":20.3,"dust":0.57,"wind":0.29,"rh":0.7,"dT":29.25,"T":49.52,"H":0.4095,"s":22.0},{"k":12,"station":12,"name":"广德","km":212.0,"v":297,"load":14.4,"tamb":18.2,"dust":0.61,"wind":0.57,"rh":0.66,"dT":30.46,"T":48.69,"H":0.4096,"s":16.0},{"k":13,"station":13,"name":"郎溪","km":228.0,"v":296,"load":14.0,"tamb":20.2,"dust":0.5,"wind":0.26,"rh":0.72,"dT":30.11,"T":50.32,"H":0.4097,"s":17.0},{"k":14,"station":14,"name":"宣城","km":245.0,"v":295,"load":13.9,"tamb":18.8,"dust":0.66,"wind":0.25,"rh":0.66,"dT":29.52,"T":48.33,"H":0.4098,"s":13.0},{"k":15,"station":15,"name":"湾沚南","km":258.0,"v":294,"load":13.7,"tamb":18.2,"dust":0.45,"wind":0.6,"rh":0.75,"dT":29.65,"T":47.87,"H":0.4099,"s":14.0},{"k":16,"station":16,"name":"芜湖","km":272.0,"v":293,"load":12.9,"tamb":18.9,"dust":0.58,"wind":0.5,"rh":0.68,"dT":28.02,"T":46.92,"H":0.4099,"s":14.0},{"k":17,"station":17,"name":"芜湖北","km":286.0,"v":292,"load":14.0,"tamb":16.9,"dust":0.6,"wind":0.54,"rh":0.73,"dT":29.34,"T":46.29,"H":0.41,"s":16.0},{"k":18,"station":18,"name":"巢湖东","km":302.0,"v":291,"load":13.6,"tamb":15.8,"dust":0.61,"wind":0.44,"rh":0.67,"dT":27.45,"T":43.28,"H":0.4101,"s":16.0},{"k":19,"station":19,"name":"长临河","km":318.0,"v":290,"load":13.3,"tamb":16.1,"dust":0.65,"wind":0.5,"rh":0.78,"dT":28.62,"T":44.68,"H":0.4102,"s":22.0},{"k":20,"station":20,"name":"合肥南","km":340.0,"v":289,"load":13.0,"tamb":16.6,"dust":0.69,"wind":0.39,"rh":0.7,"dT":27.59,"T":44.15,"H":0.4103,"s":15.0},{"k":21,"station":21,"name":"肥东","km":355.0,"v":288,"load":13.2,"tamb":16.5,"dust":0.45,"wind":0.49,"rh":0.74,"dT":26.91,"T":43.41,"H":0.4103,"s":23.0},{"k":22,"station":22,"name":"全椒","km":378.0,"v":286,"load":13.8,"tamb":14.0,"dust":0.59,"wind":0.53,"rh":0.79,"dT":27.92,"T":41.96,"H":0.4104,"s":17.0},{"k":23,"station":23,"name":"滁州","km":395.0,"v":285,"load":13.0,"tamb":14.4,"dust":0.64,"wind":0.35,"rh":0.63,"dT":26.91,"T":41.31,"H":0.4105,"s":15.0},{"k":24,"station":24,"name":"南京北","km":410.0,"v":284,"load":12.8,"tamb":14.8,"dust":0.71,"wind":0.34,"rh":0.76,"dT":26.35,"T":41.11,"H":0.4106,"s":22.0},{"k":25,"station":25,"name":"镇江","km":432.0,"v":248,"load":13.4,"tamb":15.1,"dust":0.54,"wind":0.58,"rh":0.75,"dT":22.16,"T":37.3,"H":0.4107,"s":16.0},{"k":26,"station":26,"name":"丹阳","km":448.0,"v":247,"load":13.7,"tamb":14.4,"dust":0.44,"wind":0.5,"rh":0.64,"dT":23.31,"T":37.68,"H":0.4107,"s":18.0},{"k":27,"station":27,"name":"常州","km":466.0,"v":246,"load":14.3,"tamb":12.8,"dust":0.64,"wind":0.41,"rh":0.72,"dT":22.55,"T":35.37,"H":0.4108,"s":26.0},{"k":28,"station":28,"name":"无锡","km":492.0,"v":245,"load":13.6,"tamb":13.0,"dust":0.58,"wind":0.25,"rh":0.77,"dT":21.93,"T":34.89,"H":0.4109,"s":28.0},{"k":29,"station":29,"name":"苏州","km":520.0,"v":244,"load":13.7,"tamb":13.0,"dust":0.63,"wind":0.54,"rh":0.75,"dT":21.78,"T":34.73,"H":0.411,"s":0}],"station_now":29,"H_now":0.411,"obs":{"poly_db":7.5,"wheel_diff":0.26,"pad_mm":12.3,"flange_t":32.1,"taper":0.21,"jump":0.12}},{"id":"CR412","kind":"hot","model":"CR400AF","speed0":310,"load":13.3,"tamb":16.5,"rows":[{"k":0,"station":0,"name":"南京南","km":0.0,"v":310,"load":13.5,"tamb":15.8,"dust":0.49,"wind":0.47,"rh":0.74,"dT":30.89,"T":46.72,"H":0.2836,"s":12.5},{"k":1,"station":1,"name":"紫金山东","km":12.5,"v":309,"load":13.9,"tamb":18.0,"dust":0.51,"wind":0.51,"rh":0.66,"dT":31.98,"T":49.96,"H":0.2837,"s":20.5},{"k":2,"station":2,"name":"句容","km":33.0,"v":308,"load":12.5,"tamb":16.7,"dust":0.37,"wind":0.53,"rh":0.65,"dT":29.05,"T":45.76,"H":0.2838,"s":17.0},{"k":3,"station":3,"name":"溧水","km":50.0,"v":307,"load":12.4,"tamb":18.7,"dust":0.42,"wind":0.49,"rh":0.65,"dT":28.97,"T":47.63,"H":0.284,"s":12.0},{"k":4,"station":4,"name":"瓦屋山","km":62.0,"v":306,"load":13.8,"tamb":17.3,"dust":0.43,"wind":0.44,"rh":0.76,"dT":30.94,"T":48.24,"H":0.284,"s":18.0},{"k":5,"station":5,"name":"溧阳","km":80.0,"v":305,"load":13.3,"tamb":19.6,"dust":0.66,"wind":0.52,"rh":0.7,"dT":30.38,"T":49.95,"H":0.2842,"s":20.5},{"k":6,"station":6,"name":"宜兴","km":100.5,"v":304,"load":13.4,"tamb":19.4,"dust":0.48,"wind":0.44,"rh":0.69,"dT":30.12,"T":49.48,"H":0.2843,"s":17.5},{"k":7,"station":7,"name":"长兴","km":118.0,"v":303,"load":12.7,"tamb":18.5,"dust":0.44,"wind":0.24,"rh":0.62,"dT":28.81,"T":47.33,"H":0.2844,"s":17.0},{"k":8,"station":8,"name":"湖州","km":135.0,"v":301,"load":12.5,"tamb":20.1,"dust":0.45,"wind":0.29,"rh":0.69,"dT":28.27,"T":48.32,"H":0.2846,"s":23.0},{"k":9,"station":9,"name":"德清","km":158.0,"v":300,"load":13.8,"tamb":18.3,"dust":0.57,"wind":0.34,"rh":0.63,"dT":30.96,"T":49.28,"H":0.2847,"s":14.0},{"k":10,"station":10,"name":"湖州西","km":172.0,"v":299,"load":13.1,"tamb":19.0,"dust":0.46,"wind":0.32,"rh":0.73,"dT":28.11,"T":47.09,"H":0.2848,"s":18.0},{"k":11,"station":11,"name":"安吉","km":190.0,"v":298,"load":12.7,"tamb":18.6,"dust":0.52,"wind":0.3,"rh":0.68,"dT":28.48,"T":47.09,"H":0.2849,"s":22.0},{"k":12,"station":12,"name":"广德","km":212.0,"v":297,"load":13.6,"tamb":20.2,"dust":0.56,"wind":0.2,"rh":0.64,"dT":30.07,"T":50.23,"H":0.2851,"s":16.0},{"k":13,"station":13,"name":"郎溪","km":228.0,"v":296,"load":12.6,"tamb":18.6,"dust":0.56,"wind":0.25,"rh":0.72,"dT":28.06,"T":46.63,"H":0.2852,"s":17.0},{"k":14,"station":14,"name":"宣城","km":245.0,"v":295,"load":12.6,"tamb":19.2,"dust":0.58,"wind":0.56,"rh":0.66,"dT":29.23,"T":48.41,"H":0.2853,"s":13.0},{"k":15,"station":15,"name":"湾沚南","km":258.0,"v":294,"load":14.3,"tamb":18.5,"dust":0.43,"wind":0.31,"rh":0.61,"dT":29.3,"T":47.77,"H":0.2854,"s":14.0},{"k":16,"station":16,"name":"芜湖","km":272.0,"v":293,"load":12.7,"tamb":16.9,"dust":0.57,"wind":0.57,"rh":0.76,"dT":27.76,"T":44.68,"H":0.2855,"s":14.0},{"k":17,"station":17,"name":"芜湖北","km":286.0,"v":292,"load":12.5,"tamb":16.4,"dust":0.66,"wind":0.39,"rh":0.74,"dT":26.43,"T":42.84,"H":0.2856,"s":16.0},{"k":18,"station":18,"name":"巢湖东","km":302.0,"v":291,"load":12.6,"tamb":16.3,"dust":0.45,"wind":0.38,"rh":0.65,"dT":26.43,"T":42.76,"H":0.2857,"s":16.0},{"k":19,"station":19,"name":"长临河","km":318.0,"v":290,"load":14.0,"tamb":16.4,"dust":0.56,"wind":0.39,"rh":0.61,"dT":28.31,"T":44.74,"H":0.2857,"s":22.0},{"k":20,"station":20,"name":"合肥南","km":340.0,"v":289,"load":13.7,"tamb":17.0,"dust":0.41,"wind":0.2,"rh":0.62,"dT":27.92,"T":44.91,"H":0.2859,"s":15.0},{"k":21,"station":21,"name":"肥东","km":355.0,"v":288,"load":12.8,"tamb":16.3,"dust":0.57,"wind":0.54,"rh":0.7,"dT":30.47,"T":46.77,"H":0.286,"s":23.0},{"k":22,"station":22,"name":"全椒","km":378.0,"v":286,"load":12.3,"tamb":13.8,"dust":0.61,"wind":0.27,"rh":0.74,"dT":31.56,"T":45.39,"H":0.2861,"s":17.0},{"k":23,"station":23,"name":"滁州","km":395.0,"v":285,"load":13.1,"tamb":14.8,"dust":0.37,"wind":0.5,"rh":0.67,"dT":36.61,"T":51.4,"H":0.2862,"s":15.0},{"k":24,"station":24,"name":"南京北","km":410.0,"v":284,"load":13.0,"tamb":15.2,"dust":0.43,"wind":0.3,"rh":0.73,"dT":37.99,"T":53.22,"H":0.2863,"s":22.0},{"k":25,"station":25,"name":"镇江","km":432.0,"v":248,"load":13.5,"tamb":13.3,"dust":0.44,"wind":0.33,"rh":0.62,"dT":37.19,"T":50.51,"H":0.2864,"s":16.0},{"k":26,"station":26,"name":"丹阳","km":448.0,"v":247,"load":12.7,"tamb":14.7,"dust":0.53,"wind":0.28,"rh":0.75,"dT":40.29,"T":54.95,"H":0.2865,"s":18.0},{"k":27,"station":27,"name":"常州","km":466.0,"v":246,"load":12.4,"tamb":13.3,"dust":0.65,"wind":0.5,"rh":0.7,"dT":43.99,"T":57.31,"H":0.2866,"s":26.0},{"k":28,"station":28,"name":"无锡","km":492.0,"v":245,"load":13.9,"tamb":12.9,"dust":0.53,"wind":0.29,"rh":0.64,"dT":47.97,"T":60.86,"H":0.2867,"s":28.0},{"k":29,"station":29,"name":"苏州","km":520.0,"v":244,"load":13.8,"tamb":14.1,"dust":0.65,"wind":0.19,"rh":0.7,"dT":50.22,"T":64.28,"H":0.2868,"s":0}],"station_now":29,"H_now":0.2868,"obs":{"poly_db":9.5,"wheel_diff":0.52,"pad_mm":11.2,"flange_t":28.0,"taper":0.17,"jump":0.06}},{"id":"CR413","kind":"aging","model":"CR400AF","speed0":290,"load":16.3,"tamb":21.0,"rows":[{"k":0,"station":0,"name":"南京南","km":0.0,"v":290,"load":15.4,"tamb":20.9,"dust":0.56,"wind":0.65,"rh":0.69,"dT":31.4,"T":52.27,"H":0.3163,"s":12.5},{"k":1,"station":1,"name":"紫金山东","km":12.5,"v":289,"load":17.2,"tamb":21.1,"dust":0.74,"wind":0.86,"rh":0.67,"dT":33.43,"T":54.51,"H":0.3165,"s":20.5},{"k":2,"station":2,"name":"句容","km":33.0,"v":288,"load":16.6,"tamb":21.7,"dust":0.58,"wind":0.94,"rh":0.72,"dT":32.96,"T":54.69,"H":0.3168,"s":17.0},{"k":3,"station":3,"name":"溧水","km":50.0,"v":287,"load":16.7,"tamb":22.9,"dust":0.56,"wind":0.81,"rh":0.78,"dT":32.83,"T":55.71,"H":0.317,"s":12.0},{"k":4,"station":4,"name":"瓦屋山","km":62.0,"v":286,"load":15.9,"tamb":23.3,"dust":0.61,"wind":0.77,"rh":0.71,"dT":31.5,"T":54.75,"H":0.3171,"s":18.0},{"k":5,"station":5,"name":"溧阳","km":80.0,"v":285,"load":15.9,"tamb":23.2,"dust":0.6,"wind":0.6,"rh":0.69,"dT":31.47,"T":54.69,"H":0.3174,"s":20.5},{"k":6,"station":6,"name":"宜兴","km":100.5,"v":284,"load":15.6,"tamb":22.9,"dust":0.68,"wind":0.58,"rh":0.73,"dT":30.77,"T":53.71,"H":0.3176,"s":17.5},{"k":7,"station":7,"name":"长兴","km":118.0,"v":283,"load":15.4,"tamb":23.0,"dust":0.74,"wind":0.7,"rh":0.79,"dT":31.56,"T":54.55,"H":0.3178,"s":17.0},{"k":8,"station":8,"name":"湖州","km":135.0,"v":282,"load":15.9,"tamb":23.2,"dust":0.69,"wind":0.72,"rh":0.75,"dT":31.44,"T":54.67,"H":0.3181,"s":23.0},{"k":9,"station":9,"name":"德清","km":158.0,"v":281,"load":16.4,"tamb":24.8,"dust":0.54,"wind":0.92,"rh":0.75,"dT":32.46,"T":57.28,"H":0.3183,"s":14.0},{"k":10,"station":10,"name":"湖州西","km":172.0,"v":280,"load":17.2,"tamb":23.3,"dust":0.59,"wind":0.64,"rh":0.73,"dT":31.63,"T":54.94,"H":0.3185,"s":18.0},{"k":11,"station":11,"name":"安吉","km":190.0,"v":279,"load":16.5,"tamb":22.8,"dust":0.65,"wind":0.61,"rh":0.68,"dT":31.73,"T":54.5,"H":0.3187,"s":22.0},{"k":12,"station":12,"name":"广德","km":212.0,"v":278,"load":17.3,"tamb":24.6,"dust":0.7,"wind":0.61,"rh":0.78,"dT":32.42,"T":56.97,"H":0.319,"s":16.0},{"k":13,"station":13,"name":"郎溪","km":228.0,"v":277,"load":16.7,"tamb":22.4,"dust":0.66,"wind":0.75,"rh":0.77,"dT":32.2,"T":54.56,"H":0.3192,"s":17.0},{"k":14,"station":14,"name":"宣城","km":245.0,"v":276,"load":15.4,"tamb":22.4,"dust":0.47,"wind":0.72,"rh":0.76,"dT":29.0,"T":51.36,"H":0.3194,"s":13.0},{"k":15,"station":15,"name":"湾沚南","km":258.0,"v":275,"load":16.4,"tamb":23.3,"dust":0.65,"wind":0.76,"rh":0.8,"dT":30.19,"T":53.46,"H":0.3196,"s":14.0},{"k":16,"station":16,"name":"芜湖","km":272.0,"v":274,"load":16.3,"tamb":23.0,"dust":0.66,"wind":0.68,"rh":0.69,"dT":30.71,"T":53.73,"H":0.3197,"s":14.0},{"k":17,"station":17,"name":"芜湖北","km":286.0,"v":273,"load":16.7,"tamb":22.5,"dust":0.66,"wind":0.7,"rh":0.71,"dT":30.81,"T":53.3,"H":0.3199,"s":16.0},{"k":18,"station":18,"name":"巢湖东","km":302.0,"v":272,"load":16.1,"tamb":21.4,"dust":0.62,"wind":0.6,"rh":0.68,"dT":30.1,"T":51.55,"H":0.3201,"s":16.0},{"k":19,"station":19,"name":"长临河","km":318.0,"v":271,"load":17.1,"tamb":20.9,"dust":0.49,"wind":0.94,"rh":0.78,"dT":30.31,"T":51.2,"H":0.3203,"s":22.0},{"k":20,"station":20,"name":"合肥南","km":340.0,"v":270,"load":17.2,"tamb":20.4,"dust":0.51,"wind":0.68,"rh":0.67,"dT":30.89,"T":51.33,"H":0.3205,"s":15.0},{"k":21,"station":21,"name":"肥东","km":355.0,"v":269,"load":15.5,"tamb":20.1,"dust":0.65,"wind":0.88,"rh":0.76,"dT":29.79,"T":49.93,"H":0.3207,"s":23.0},{"k":22,"station":22,"name":"全椒","km":378.0,"v":268,"load":15.6,"tamb":19.6,"dust":0.66,"wind":0.78,"rh":0.74,"dT":29.17,"T":48.73,"H":0.3209,"s":17.0},{"k":23,"station":23,"name":"滁州","km":395.0,"v":267,"load":17.1,"tamb":18.6,"dust":0.58,"wind":0.7,"rh":0.65,"dT":29.47,"T":48.1,"H":0.3211,"s":15.0},{"k":24,"station":24,"name":"南京北","km":410.0,"v":266,"load":16.5,"tamb":19.3,"dust":0.49,"wind":0.58,"rh":0.71,"dT":28.47,"T":47.76,"H":0.3212,"s":22.0},{"k":25,"station":25,"name":"镇江","km":432.0,"v":230,"load":17.1,"tamb":19.4,"dust":0.62,"wind":0.67,"rh":0.72,"dT":24.8,"T":44.2,"H":0.3215,"s":16.0},{"k":26,"station":26,"name":"丹阳","km":448.0,"v":229,"load":15.3,"tamb":18.6,"dust":0.55,"wind":0.67,"rh":0.68,"dT":21.75,"T":40.35,"H":0.3216,"s":18.0},{"k":27,"station":27,"name":"常州","km":466.0,"v":228,"load":15.4,"tamb":19.1,"dust":0.65,"wind":0.95,"rh":0.71,"dT":22.53,"T":41.68,"H":0.3217,"s":26.0},{"k":28,"station":28,"name":"无锡","km":492.0,"v":227,"load":17.0,"tamb":18.3,"dust":0.65,"wind":0.91,"rh":0.71,"dT":24.02,"T":42.31,"H":0.3219,"s":28.0},{"k":29,"station":29,"name":"苏州","km":520.0,"v":226,"load":16.1,"tamb":17.7,"dust":0.57,"wind":0.85,"rh":0.68,"dT":23.55,"T":41.24,"H":0.3221,"s":0}],"station_now":29,"H_now":0.3221,"obs":{"poly_db":6.2,"wheel_diff":0.63,"pad_mm":9.3,"flange_t":29.2,"taper":0.15,"jump":0.1}},{"id":"CR414","kind":"urgent","model":"CR400AF","speed0":300,"load":12.5,"tamb":14.1,"rows":[{"k":0,"station":0,"name":"南京南","km":0.0,"v":300,"load":12.6,"tamb":13.3,"dust":0.41,"wind":0.5,"rh":0.68,"dT":27.01,"T":40.27,"H":0.9083,"s":12.5},{"k":1,"station":1,"name":"紫金山东","km":12.5,"v":299,"load":11.9,"tamb":14.0,"dust":0.48,"wind":0.62,"rh":0.67,"dT":26.86,"T":40.84,"H":0.9084,"s":20.5},{"k":2,"station":2,"name":"句容","km":33.0,"v":298,"load":12.5,"tamb":14.1,"dust":0.35,"wind":0.79,"rh":0.68,"dT":26.55,"T":40.64,"H":0.9086,"s":17.0},{"k":3,"station":3,"name":"溧水","km":50.0,"v":297,"load":12.0,"tamb":16.1,"dust":0.48,"wind":0.65,"rh":0.63,"dT":26.43,"T":42.52,"H":0.9087,"s":12.0},{"k":4,"station":4,"name":"瓦屋山","km":62.0,"v":296,"load":13.2,"tamb":16.5,"dust":0.55,"wind":0.63,"rh":0.72,"dT":28.39,"T":44.88,"H":0.9088,"s":18.0},{"k":5,"station":5,"name":"溧阳","km":80.0,"v":295,"load":13.1,"tamb":15.2,"dust":0.48,"wind":0.76,"rh":0.74,"dT":28.85,"T":44.09,"H":0.9089,"s":20.5},{"k":6,"station":6,"name":"宜兴","km":100.5,"v":294,"load":13.0,"tamb":15.9,"dust":0.43,"wind":0.79,"rh":0.74,"dT":29.74,"T":45.68,"H":0.909,"s":17.5},{"k":7,"station":7,"name":"长兴","km":118.0,"v":293,"load":12.3,"tamb":16.0,"dust":0.27,"wind":0.49,"rh":0.71,"dT":26.67,"T":42.69,"H":0.9092,"s":17.0},{"k":8,"station":8,"name":"湖州","km":135.0,"v":292,"load":11.6,"tamb":16.5,"dust":0.47,"wind":0.78,"rh":0.59,"dT":26.13,"T":42.59,"H":0.9093,"s":23.0},{"k":9,"station":9,"name":"德清","km":158.0,"v":291,"load":13.3,"tamb":17.7,"dust":0.48,"wind":0.8,"rh":0.62,"dT":27.82,"T":45.51,"H":0.9094,"s":14.0},{"k":10,"station":10,"name":"湖州西","km":172.0,"v":290,"load":12.2,"tamb":16.2,"dust":0.44,"wind":0.49,"rh":0.64,"dT":26.46,"T":42.64,"H":0.9095,"s":18.0},{"k":11,"station":11,"name":"安吉","km":190.0,"v":289,"load":13.5,"tamb":17.0,"dust":0.27,"wind":0.61,"rh":0.64,"dT":26.85,"T":43.81,"H":0.9097,"s":22.0},{"k":12,"station":12,"name":"广德","km":212.0,"v":288,"load":12.3,"tamb":15.9,"dust":0.39,"wind":0.67,"rh":0.75,"dT":26.55,"T":42.41,"H":0.9098,"s":16.0},{"k":13,"station":13,"name":"郎溪","km":228.0,"v":287,"load":13.3,"tamb":16.4,"dust":0.34,"wind":0.82,"rh":0.64,"dT":28.13,"T":44.55,"H":0.9099,"s":17.0},{"k":14,"station":14,"name":"宣城","km":245.0,"v":286,"load":11.9,"tamb":15.1,"dust":0.53,"wind":0.6,"rh":0.6,"dT":26.66,"T":41.77,"H":0.9101,"s":13.0},{"k":15,"station":15,"name":"湾沚南","km":258.0,"v":284,"load":13.3,"tamb":15.9,"dust":0.34,"wind":0.65,"rh":0.69,"dT":25.97,"T":41.84,"H":0.9101,"s":14.0},{"k":16,"station":16,"name":"芜湖","km":272.0,"v":283,"load":12.5,"tamb":14.3,"dust":0.35,"wind":0.54,"rh":0.75,"dT":25.67,"T":39.97,"H":0.9102,"s":14.0},{"k":17,"station":17,"name":"芜湖北","km":286.0,"v":282,"load":11.7,"tamb":15.7,"dust":0.48,"wind":0.64,"rh":0.7,"dT":25.09,"T":40.81,"H":0.9103,"s":16.0},{"k":18,"station":18,"name":"巢湖东","km":302.0,"v":281,"load":13.4,"tamb":13.4,"dust":0.33,"wind":0.68,"rh":0.69,"dT":26.35,"T":39.74,"H":0.9104,"s":16.0},{"k":19,"station":19,"name":"长临河","km":318.0,"v":280,"load":13.2,"tamb":13.0,"dust":0.31,"wind":0.51,"rh":0.62,"dT":25.31,"T":38.28,"H":0.9105,"s":22.0},{"k":20,"station":20,"name":"合肥南","km":340.0,"v":279,"load":12.0,"tamb":14.5,"dust":0.4,"wind":0.83,"rh":0.72,"dT":25.11,"T":39.64,"H":0.9107,"s":15.0},{"k":21,"station":21,"name":"肥东","km":355.0,"v":278,"load":12.3,"tamb":14.1,"dust":0.28,"wind":0.57,"rh":0.6,"dT":24.21,"T":38.33,"H":0.9107,"s":23.0},{"k":22,"station":22,"name":"全椒","km":378.0,"v":277,"load":12.9,"tamb":12.4,"dust":0.4,"wind":0.79,"rh":0.63,"dT":25.14,"T":37.54,"H":0.9109,"s":17.0},{"k":23,"station":23,"name":"滁州","km":395.0,"v":276,"load":12.0,"tamb":12.7,"dust":0.38,"wind":0.64,"rh":0.66,"dT":24.64,"T":37.39,"H":0.911,"s":15.0},{"k":24,"station":24,"name":"南京北","km":410.0,"v":275,"load":12.7,"tamb":11.2,"dust":0.28,"wind":0.58,"rh":0.6,"dT":23.41,"T":34.6,"H":0.9111,"s":22.0},{"k":25,"station":25,"name":"镇江","km":432.0,"v":239,"load":12.7,"tamb":12.0,"dust":0.5,"wind":0.59,"rh":0.68,"dT":21.27,"T":33.25,"H":0.9112,"s":16.0},{"k":26,"station":26,"name":"丹阳","km":448.0,"v":238,"load":12.7,"tamb":11.4,"dust":0.55,"wind":0.47,"rh":0.75,"dT":20.42,"T":31.82,"H":0.9113,"s":18.0},{"k":27,"station":27,"name":"常州","km":466.0,"v":237,"load":11.6,"tamb":11.4,"dust":0.39,"wind":0.49,"rh":0.66,"dT":18.51,"T":29.93,"H":0.9113,"s":26.0},{"k":28,"station":28,"name":"无锡","km":492.0,"v":236,"load":12.6,"tamb":10.0,"dust":0.28,"wind":0.64,"rh":0.67,"dT":19.32,"T":29.37,"H":0.9114,"s":28.0},{"k":29,"station":29,"name":"苏州","km":520.0,"v":235,"load":12.7,"tamb":11.8,"dust":0.28,"wind":0.48,"rh":0.69,"dT":19.46,"T":31.29,"H":0.9115,"s":0}],"station_now":29,"H_now":0.9115,"obs":{"poly_db":24.4,"wheel_diff":1.25,"pad_mm":5.8,"flange_t":30.3,"taper":0.12,"jump":0.31}},{"id":"CR415","kind":"healthy","model":"CR400AF","speed0":300,"load":16.3,"tamb":24.0,"rows":[{"k":0,"station":0,"name":"南京南","km":0.0,"v":300,"load":16.5,"tamb":24.6,"dust":0.89,"wind":0.64,"rh":0.84,"dT":34.92,"T":59.5,"H":0.342,"s":12.5},{"k":1,"station":1,"name":"紫金山东","km":12.5,"v":299,"load":16.8,"tamb":25.0,"dust":0.72,"wind":0.41,"rh":0.84,"dT":35.39,"T":60.41,"H":0.3421,"s":20.5},{"k":2,"station":2,"name":"句容","km":33.0,"v":298,"load":16.1,"tamb":24.1,"dust":0.71,"wind":0.43,"rh":0.77,"dT":33.63,"T":57.69,"H":0.3422,"s":17.0},{"k":3,"station":3,"name":"溧水","km":50.0,"v":297,"load":16.4,"tamb":25.2,"dust":0.67,"wind":0.32,"rh":0.85,"dT":34.36,"T":59.59,"H":0.3424,"s":12.0},{"k":4,"station":4,"name":"瓦屋山","km":62.0,"v":296,"load":17.1,"tamb":24.7,"dust":0.75,"wind":0.35,"rh":0.74,"dT":36.18,"T":60.85,"H":0.3424,"s":18.0},{"k":5,"station":5,"name":"溧阳","km":80.0,"v":295,"load":16.2,"tamb":25.3,"dust":0.77,"wind":0.47,"rh":0.76,"dT":34.43,"T":59.77,"H":0.3426,"s":20.5},{"k":6,"station":6,"name":"宜兴","km":100.5,"v":294,"load":16.9,"tamb":26.1,"dust":0.8,"wind":0.49,"rh":0.8,"dT":34.74,"T":60.89,"H":0.3427,"s":17.5},{"k":7,"station":7,"name":"长兴","km":118.0,"v":293,"load":15.8,"tamb":25.7,"dust":0.64,"wind":0.54,"rh":0.83,"dT":32.74,"T":58.43,"H":0.3429,"s":17.0},{"k":8,"station":8,"name":"湖州","km":135.0,"v":292,"load":16.3,"tamb":26.7,"dust":0.85,"wind":0.34,"rh":0.72,"dT":34.14,"T":60.88,"H":0.343,"s":23.0},{"k":9,"station":9,"name":"德清","km":158.0,"v":291,"load":15.8,"tamb":27.1,"dust":0.87,"wind":0.64,"rh":0.84,"dT":34.3,"T":61.44,"H":0.3432,"s":14.0},{"k":10,"station":10,"name":"湖州西","km":172.0,"v":290,"load":17.2,"tamb":27.6,"dust":0.82,"wind":0.68,"rh":0.82,"dT":35.06,"T":62.63,"H":0.3433,"s":18.0},{"k":11,"station":11,"name":"安吉","km":190.0,"v":289,"load":16.9,"tamb":27.8,"dust":0.63,"wind":0.72,"rh":0.7,"dT":33.33,"T":61.13,"H":0.3434,"s":22.0},{"k":12,"station":12,"name":"广德","km":212.0,"v":288,"load":15.9,"tamb":26.9,"dust":0.84,"wind":0.52,"rh":0.8,"dT":32.57,"T":59.5,"H":0.3436,"s":16.0},{"k":13,"station":13,"name":"郎溪","km":228.0,"v":287,"load":16.0,"tamb":26.9,"dust":0.84,"wind":0.51,"rh":0.74,"dT":31.84,"T":58.71,"H":0.3437,"s":17.0},{"k":14,"station":14,"name":"宣城","km":245.0,"v":286,"load":15.5,"tamb":25.0,"dust":0.84,"wind":0.7,"rh":0.85,"dT":32.69,"T":57.72,"H":0.3438,"s":13.0},{"k":15,"station":15,"name":"湾沚南","km":258.0,"v":284,"load":16.4,"tamb":26.4,"dust":0.93,"wind":0.59,"rh":0.71,"dT":33.4,"T":59.79,"H":0.3439,"s":14.0},{"k":16,"station":16,"name":"芜湖","km":272.0,"v":283,"load":15.4,"tamb":25.6,"dust":0.8,"wind":0.55,"rh":0.8,"dT":31.23,"T":56.83,"H":0.344,"s":14.0},{"k":17,"station":17,"name":"芜湖北","km":286.0,"v":282,"load":15.7,"tamb":24.2,"dust":0.86,"wind":0.58,"rh":0.74,"dT":32.14,"T":56.35,"H":0.3441,"s":16.0},{"k":18,"station":18,"name":"巢湖东","km":302.0,"v":281,"load":17.2,"tamb":24.0,"dust":0.86,"wind":0.57,"rh":0.77,"dT":32.36,"T":56.35,"H":0.3442,"s":16.0},{"k":19,"station":19,"name":"长临河","km":318.0,"v":280,"load":16.5,"tamb":24.2,"dust":0.79,"wind":0.34,"rh":0.71,"dT":31.29,"T":55.46,"H":0.3443,"s":22.0},{"k":20,"station":20,"name":"合肥南","km":340.0,"v":279,"load":16.0,"tamb":22.8,"dust":0.76,"wind":0.52,"rh":0.78,"dT":30.31,"T":53.12,"H":0.3445,"s":15.0},{"k":21,"station":21,"name":"肥东","km":355.0,"v":278,"load":16.6,"tamb":22.1,"dust":0.77,"wind":0.61,"rh":0.8,"dT":31.21,"T":53.33,"H":0.3446,"s":23.0},{"k":22,"station":22,"name":"全椒","km":378.0,"v":277,"load":16.6,"tamb":22.0,"dust":0.86,"wind":0.62,"rh":0.74,"dT":32.46,"T":54.49,"H":0.3447,"s":17.0},{"k":23,"station":23,"name":"滁州","km":395.0,"v":276,"load":15.5,"tamb":22.5,"dust":0.77,"wind":0.37,"rh":0.75,"dT":29.66,"T":52.2,"H":0.3449,"s":15.0},{"k":24,"station":24,"name":"南京北","km":410.0,"v":275,"load":17.0,"tamb":22.2,"dust":0.81,"wind":0.5,"rh":0.73,"dT":31.5,"T":53.7,"H":0.3449,"s":22.0},{"k":25,"station":25,"name":"镇江","km":432.0,"v":239,"load":17.2,"tamb":21.6,"dust":0.77,"wind":0.41,"rh":0.71,"dT":26.19,"T":47.76,"H":0.3451,"s":16.0},{"k":26,"station":26,"name":"丹阳","km":448.0,"v":238,"load":17.1,"tamb":21.1,"dust":0.74,"wind":0.64,"rh":0.77,"dT":26.15,"T":47.3,"H":0.3452,"s":18.0},{"k":27,"station":27,"name":"常州","km":466.0,"v":237,"load":16.8,"tamb":21.2,"dust":0.65,"wind":0.34,"rh":0.74,"dT":24.54,"T":45.77,"H":0.3452,"s":26.0},{"k":28,"station":28,"name":"无锡","km":492.0,"v":236,"load":17.1,"tamb":20.0,"dust":0.81,"wind":0.58,"rh":0.84,"dT":25.35,"T":45.36,"H":0.3454,"s":28.0},{"k":29,"station":29,"name":"苏州","km":520.0,"v":235,"load":16.7,"tamb":19.9,"dust":0.79,"wind":0.69,"rh":0.71,"dT":25.47,"T":45.35,"H":0.3455,"s":0}],"station_now":29,"H_now":0.3455,"obs":{"poly_db":7.7,"wheel_diff":0.49,"pad_mm":13.1,"flange_t":30.4,"taper":0.23,"jump":0.11}},{"id":"CR416","kind":"sensor","model":"CR400AF","speed0":310,"load":16.1,"tamb":18.7,"rows":[{"k":0,"station":0,"name":"南京南","km":0.0,"v":310,"load":15.4,"tamb":18.7,"dust":0.49,"wind":0.15,"rh":0.67,"dT":32.44,"T":51.14,"H":0.1953,"s":12.5},{"k":1,"station":1,"name":"紫金山东","km":12.5,"v":309,"load":15.8,"tamb":18.6,"dust":0.56,"wind":0.15,"rh":0.62,"dT":34.21,"T":52.78,"H":0.1955,"s":20.5},{"k":2,"station":2,"name":"句容","km":33.0,"v":308,"load":16.0,"tamb":19.0,"dust":0.54,"wind":0.18,"rh":0.68,"dT":33.21,"T":52.18,"H":0.1957,"s":17.0},{"k":3,"station":3,"name":"溧水","km":50.0,"v":307,"load":15.8,"tamb":20.6,"dust":0.49,"wind":0.12,"rh":0.74,"dT":33.53,"T":54.12,"H":0.1959,"s":12.0},{"k":4,"station":4,"name":"瓦屋山","km":62.0,"v":306,"load":16.0,"tamb":19.9,"dust":0.52,"wind":0.16,"rh":0.67,"dT":33.79,"T":53.73,"H":0.196,"s":18.0},{"k":5,"station":5,"name":"溧阳","km":80.0,"v":305,"load":16.7,"tamb":20.6,"dust":0.59,"wind":0.13,"rh":0.76,"dT":34.18,"T":54.77,"H":0.1962,"s":20.5},{"k":6,"station":6,"name":"宜兴","km":100.5,"v":304,"load":16.0,"tamb":21.6,"dust":0.58,"wind":0.3,"rh":0.73,"dT":33.99,"T":55.6,"H":0.1965,"s":17.5},{"k":7,"station":7,"name":"长兴","km":118.0,"v":303,"load":16.4,"tamb":20.3,"dust":0.73,"wind":0.27,"rh":0.78,"dT":34.54,"T":54.83,"H":0.1967,"s":17.0},{"k":8,"station":8,"name":"湖州","km":135.0,"v":301,"load":15.9,"tamb":21.2,"dust":0.66,"wind":0.35,"rh":0.76,"dT":32.29,"T":53.5,"H":0.1969,"s":23.0},{"k":9,"station":9,"name":"德清","km":158.0,"v":300,"load":16.8,"tamb":22.2,"dust":0.69,"wind":0.14,"rh":0.76,"dT":34.57,"T":56.8,"H":0.1971,"s":14.0},{"k":10,"station":10,"name":"湖州西","km":172.0,"v":299,"load":16.7,"tamb":22.2,"dust":0.53,"wind":0.06,"rh":0.73,"dT":34.5,"T":56.71,"H":0.1973,"s":18.0},{"k":11,"station":11,"name":"安吉","km":190.0,"v":298,"load":15.5,"tamb":21.6,"dust":0.74,"wind":0.27,"rh":0.7,"dT":32.35,"T":53.99,"H":0.1975,"s":22.0},{"k":12,"station":12,"name":"广德","km":212.0,"v":297,"load":15.6,"tamb":21.6,"dust":0.48,"wind":0.21,"rh":0.76,"dT":32.53,"T":54.1,"H":0.1978,"s":16.0},{"k":13,"station":13,"name":"郎溪","km":228.0,"v":296,"load":15.5,"tamb":20.1,"dust":0.61,"wind":0.18,"rh":0.67,"dT":31.07,"T":51.2,"H":0.1979,"s":17.0},{"k":14,"station":14,"name":"宣城","km":245.0,"v":295,"load":16.1,"tamb":20.4,"dust":0.73,"wind":0.22,"rh":0.75,"dT":33.65,"T":54.06,"H":0.1981,"s":13.0},{"k":15,"station":15,"name":"湾沚南","km":258.0,"v":294,"load":16.1,"tamb":21.6,"dust":0.69,"wind":0.28,"rh":0.74,"dT":32.14,"T":53.69,"H":0.1982,"s":14.0},{"k":16,"station":16,"name":"芜湖","km":272.0,"v":293,"load":16.6,"tamb":19.5,"dust":0.75,"wind":0.08,"rh":0.68,"dT":32.53,"T":51.99,"H":0.1984,"s":14.0},{"k":17,"station":17,"name":"芜湖北","km":286.0,"v":292,"load":17.0,"tamb":18.7,"dust":0.48,"wind":0.09,"rh":0.75,"dT":31.87,"T":50.55,"H":0.1985,"s":16.0},{"k":18,"station":18,"name":"巢湖东","km":302.0,"v":291,"load":15.8,"tamb":18.3,"dust":0.59,"wind":0.13,"rh":0.63,"dT":30.23,"T":48.54,"H":0.1987,"s":16.0},{"k":19,"station":19,"name":"长临河","km":318.0,"v":290,"load":16.6,"tamb":18.3,"dust":0.7,"wind":0.2,"rh":0.66,"dT":32.34,"T":50.64,"H":0.1989,"s":22.0},{"k":20,"station":20,"name":"合肥南","km":340.0,"v":289,"load":17.1,"tamb":18.5,"dust":0.46,"wind":0.24,"rh":0.62,"dT":31.06,"T":49.51,"H":0.1991,"s":15.0},{"k":21,"station":21,"name":"肥东","km":355.0,"v":288,"load":16.2,"tamb":17.0,"dust":0.52,"wind":0.39,"rh":0.62,"dT":30.35,"T":47.31,"H":0.1992,"s":23.0},{"k":22,"station":22,"name":"全椒","km":378.0,"v":286,"load":16.0,"tamb":16.1,"dust":0.64,"wind":0.08,"rh":0.73,"dT":30.74,"T":46.85,"H":0.1994,"s":17.0},{"k":23,"station":23,"name":"滁州","km":395.0,"v":285,"load":16.2,"tamb":16.6,"dust":0.46,"wind":0.07,"rh":0.74,"dT":29.94,"T":46.49,"H":0.1996,"s":15.0},{"k":24,"station":24,"name":"南京北","km":410.0,"v":284,"load":16.6,"tamb":17.5,"dust":0.49,"wind":0.29,"rh":0.7,"dT":30.43,"T":47.91,"H":0.1997,"s":22.0},{"k":25,"station":25,"name":"镇江","km":432.0,"v":248,"load":15.5,"tamb":16.5,"dust":0.69,"wind":0.38,"rh":0.67,"dT":24.15,"T":40.61,"H":0.1999,"s":16.0},{"k":26,"station":26,"name":"丹阳","km":448.0,"v":247,"load":15.4,"tamb":16.7,"dust":0.59,"wind":0.22,"rh":0.64,"dT":24.05,"T":40.74,"H":0.2,"s":18.0},{"k":27,"station":27,"name":"常州","km":466.0,"v":246,"load":16.6,"tamb":15.1,"dust":0.62,"wind":0.06,"rh":0.76,"dT":25.06,"T":40.13,"H":0.2002,"s":26.0},{"k":28,"station":28,"name":"无锡","km":492.0,"v":245,"load":16.8,"tamb":16.8,"dust":0.66,"wind":0.17,"rh":0.78,"dT":24.93,"T":41.69,"H":0.2003,"s":28.0},{"k":29,"station":29,"name":"苏州","km":520.0,"v":244,"load":15.3,"tamb":16.6,"dust":0.73,"wind":0.05,"rh":0.64,"dT":33.09,"T":49.67,"H":0.2005,"s":0}],"station_now":29,"H_now":0.2005,"obs":{"poly_db":11.3,"wheel_diff":0.22,"pad_mm":11.6,"flange_t":31.8,"taper":0.19,"jump":0.08}},{"id":"CR417","kind":"hot","model":"CR400AF","speed0":290,"load":17.0,"tamb":16.8,"rows":[{"k":0,"station":0,"name":"南京南","km":0.0,"v":290,"load":16.9,"tamb":16.8,"dust":0.61,"wind":0.4,"rh":0.37,"dT":31.89,"T":48.64,"H":0.2453,"s":12.5},{"k":1,"station":1,"name":"紫金山东","km":12.5,"v":289,"load":16.1,"tamb":17.2,"dust":0.64,"wind":0.38,"rh":0.42,"dT":30.33,"T":47.55,"H":0.2454,"s":20.5},{"k":2,"station":2,"name":"句容","km":33.0,"v":288,"load":16.3,"tamb":17.1,"dust":0.55,"wind":0.24,"rh":0.34,"dT":30.03,"T":47.1,"H":0.2456,"s":17.0},{"k":3,"station":3,"name":"溧水","km":50.0,"v":287,"load":17.4,"tamb":18.2,"dust":0.74,"wind":0.44,"rh":0.38,"dT":32.18,"T":50.39,"H":0.2457,"s":12.0},{"k":4,"station":4,"name":"瓦屋山","km":62.0,"v":286,"load":17.2,"tamb":19.8,"dust":0.55,"wind":0.31,"rh":0.32,"dT":31.21,"T":51.04,"H":0.2458,"s":18.0},{"k":5,"station":5,"name":"溧阳","km":80.0,"v":285,"load":16.2,"tamb":19.0,"dust":0.66,"wind":0.38,"rh":0.36,"dT":30.53,"T":49.48,"H":0.2459,"s":20.5},{"k":6,"station":6,"name":"宜兴","km":100.5,"v":284,"load":18.0,"tamb":18.2,"dust":0.52,"wind":0.24,"rh":0.34,"dT":31.65,"T":49.85,"H":0.2461,"s":17.5},{"k":7,"station":7,"name":"长兴","km":118.0,"v":283,"load":17.2,"tamb":19.9,"dust":0.61,"wind":0.35,"rh":0.37,"dT":30.34,"T":50.22,"H":0.2463,"s":17.0},{"k":8,"station":8,"name":"湖州","km":135.0,"v":282,"load":16.6,"tamb":18.8,"dust":0.56,"wind":0.27,"rh":0.29,"dT":29.38,"T":48.18,"H":0.2464,"s":23.0},{"k":9,"station":9,"name":"德清","km":158.0,"v":281,"load":17.5,"tamb":20.2,"dust":0.7,"wind":0.31,"rh":0.34,"dT":31.54,"T":51.75,"H":0.2466,"s":14.0},{"k":10,"station":10,"name":"湖州西","km":172.0,"v":280,"load":17.1,"tamb":19.3,"dust":0.55,"wind":0.49,"rh":0.31,"dT":31.13,"T":50.44,"H":0.2467,"s":18.0},{"k":11,"station":11,"name":"安吉","km":190.0,"v":279,"load":16.1,"tamb":20.6,"dust":0.54,"wind":0.45,"rh":0.29,"dT":28.52,"T":49.1,"H":0.2469,"s":22.0},{"k":12,"station":12,"name":"广德","km":212.0,"v":278,"load":16.8,"tamb":18.5,"dust":0.71,"wind":0.23,"rh":0.34,"dT":30.21,"T":48.72,"H":0.247,"s":16.0},{"k":13,"station":13,"name":"郎溪","km":228.0,"v":277,"load":16.2,"tamb":18.4,"dust":0.58,"wind":0.4,"rh":0.42,"dT":29.93,"T":48.36,"H":0.2472,"s":17.0},{"k":14,"station":14,"name":"宣城","km":245.0,"v":276,"load":16.1,"tamb":18.2,"dust":0.81,"wind":0.47,"rh":0.34,"dT":28.9,"T":47.12,"H":0.2473,"s":13.0},{"k":15,"station":15,"name":"湾沚南","km":258.0,"v":275,"load":17.9,"tamb":18.2,"dust":0.55,"wind":0.2,"rh":0.33,"dT":29.97,"T":48.15,"H":0.2474,"s":14.0},{"k":16,"station":16,"name":"芜湖","km":272.0,"v":274,"load":17.8,"tamb":18.3,"dust":0.57,"wind":0.21,"rh":0.37,"dT":29.93,"T":48.23,"H":0.2475,"s":14.0},{"k":17,"station":17,"name":"芜湖北","km":286.0,"v":273,"load":17.9,"tamb":18.2,"dust":0.74,"wind":0.33,"rh":0.34,"dT":29.9,"T":48.13,"H":0.2476,"s":16.0},{"k":18,"station":18,"name":"巢湖东","km":302.0,"v":272,"load":16.8,"tamb":17.9,"dust":0.66,"wind":0.43,"rh":0.36,"dT":28.78,"T":46.68,"H":0.2477,"s":16.0},{"k":19,"station":19,"name":"长临河","km":318.0,"v":271,"load":17.6,"tamb":17.5,"dust":0.66,"wind":0.43,"rh":0.29,"dT":29.17,"T":46.62,"H":0.2478,"s":22.0},{"k":20,"station":20,"name":"合肥南","km":340.0,"v":270,"load":16.2,"tamb":15.7,"dust":0.72,"wind":0.23,"rh":0.36,"dT":27.17,"T":42.88,"H":0.248,"s":15.0},{"k":21,"station":21,"name":"肥东","km":355.0,"v":269,"load":16.7,"tamb":15.2,"dust":0.62,"wind":0.19,"rh":0.42,"dT":30.13,"T":45.29,"H":0.2481,"s":23.0},{"k":22,"station":22,"name":"全椒","km":378.0,"v":268,"load":16.6,"tamb":15.5,"dust":0.78,"wind":0.45,"rh":0.4,"dT":34.77,"T":50.29,"H":0.2483,"s":17.0},{"k":23,"station":23,"name":"滁州","km":395.0,"v":267,"load":17.6,"tamb":14.4,"dust":0.67,"wind":0.57,"rh":0.4,"dT":37.74,"T":52.1,"H":0.2484,"s":15.0},{"k":24,"station":24,"name":"南京北","km":410.0,"v":266,"load":17.4,"tamb":15.0,"dust":0.71,"wind":0.35,"rh":0.43,"dT":41.29,"T":56.32,"H":0.2485,"s":22.0},{"k":25,"station":25,"name":"镇江","km":432.0,"v":230,"load":16.2,"tamb":15.1,"dust":0.53,"wind":0.48,"rh":0.4,"dT":38.1,"T":53.16,"H":0.2486,"s":16.0},{"k":26,"station":26,"name":"丹阳","km":448.0,"v":229,"load":17.6,"tamb":15.1,"dust":0.74,"wind":0.34,"rh":0.42,"dT":41.22,"T":56.33,"H":0.2487,"s":18.0},{"k":27,"station":27,"name":"常州","km":466.0,"v":228,"load":17.9,"tamb":14.8,"dust":0.77,"wind":0.28,"rh":0.28,"dT":45.19,"T":59.96,"H":0.2488,"s":26.0},{"k":28,"station":28,"name":"无锡","km":492.0,"v":227,"load":17.5,"tamb":13.9,"dust":0.8,"wind":0.52,"rh":0.43,"dT":48.68,"T":62.61,"H":0.2489,"s":28.0},{"k":29,"station":29,"name":"苏州","km":520.0,"v":226,"load":16.1,"tamb":12.9,"dust":0.69,"wind":0.39,"rh":0.32,"dT":49.88,"T":62.82,"H":0.2491,"s":0}],"station_now":29,"H_now":0.2491,"obs":{"poly_db":10.7,"wheel_diff":0.61,"pad_mm":12.3,"flange_t":32.2,"taper":0.22,"jump":0.09}},{"id":"CR418","kind":"healthy","model":"CR400AF","speed0":290,"load":15.7,"tamb":16.3,"rows":[{"k":0,"station":0,"name":"南京南","km":0.0,"v":290,"load":16.5,"tamb":16.8,"dust":0.14,"wind":0.3,"rh":0.6,"dT":30.43,"T":47.22,"H":0.2329,"s":12.5},{"k":1,"station":1,"name":"紫金山东","km":12.5,"v":289,"load":16.5,"tamb":16.6,"dust":0.07,"wind":0.32,"rh":0.63,"dT":30.27,"T":46.89,"H":0.233,"s":20.5},{"k":2,"station":2,"name":"句容","km":33.0,"v":288,"load":16.6,"tamb":16.6,"dust":0.12,"wind":0.46,"rh":0.65,"dT":30.47,"T":47.03,"H":0.2331,"s":17.0},{"k":3,"station":3,"name":"溧水","km":50.0,"v":287,"load":16.4,"tamb":16.9,"dust":0.03,"wind":0.22,"rh":0.59,"dT":31.01,"T":47.91,"H":0.2333,"s":12.0},{"k":4,"station":4,"name":"瓦屋山","km":62.0,"v":286,"load":15.1,"tamb":18.0,"dust":0.08,"wind":0.11,"rh":0.65,"dT":28.75,"T":46.73,"H":0.2334,"s":18.0},{"k":5,"station":5,"name":"溧阳","km":80.0,"v":285,"load":15.0,"tamb":19.0,"dust":0.07,"wind":0.16,"rh":0.66,"dT":28.84,"T":47.83,"H":0.2335,"s":20.5},{"k":6,"station":6,"name":"宜兴","km":100.5,"v":284,"load":16.3,"tamb":18.8,"dust":0.16,"wind":0.14,"rh":0.67,"dT":29.57,"T":48.35,"H":0.2336,"s":17.5},{"k":7,"station":7,"name":"长兴","km":118.0,"v":283,"load":14.9,"tamb":18.0,"dust":0.24,"wind":0.47,"rh":0.7,"dT":27.86,"T":45.86,"H":0.2338,"s":17.0},{"k":8,"station":8,"name":"湖州","km":135.0,"v":282,"load":15.1,"tamb":20.2,"dust":0.29,"wind":0.21,"rh":0.64,"dT":28.94,"T":49.1,"H":0.2339,"s":23.0},{"k":9,"station":9,"name":"德清","km":158.0,"v":281,"load":15.1,"tamb":18.3,"dust":0.04,"wind":0.18,"rh":0.62,"dT":28.89,"T":47.22,"H":0.2341,"s":14.0},{"k":10,"station":10,"name":"湖州西","km":172.0,"v":280,"load":16.5,"tamb":20.3,"dust":0.25,"wind":0.43,"rh":0.58,"dT":30.04,"T":50.29,"H":0.2342,"s":18.0},{"k":11,"station":11,"name":"安吉","km":190.0,"v":279,"load":15.8,"tamb":18.6,"dust":0.29,"wind":0.26,"rh":0.71,"dT":28.97,"T":47.59,"H":0.2343,"s":22.0},{"k":12,"station":12,"name":"广德","km":212.0,"v":278,"load":15.1,"tamb":19.4,"dust":0.1,"wind":0.37,"rh":0.63,"dT":27.95,"T":47.34,"H":0.2345,"s":16.0},{"k":13,"station":13,"name":"郎溪","km":228.0,"v":277,"load":16.0,"tamb":18.2,"dust":0.3,"wind":0.23,"rh":0.64,"dT":29.73,"T":47.93,"H":0.2346,"s":17.0},{"k":14,"station":14,"name":"宣城","km":245.0,"v":276,"load":16.1,"tamb":18.3,"dust":0.28,"wind":0.35,"rh":0.65,"dT":28.52,"T":46.77,"H":0.2347,"s":13.0},{"k":15,"station":15,"name":"湾沚南","km":258.0,"v":275,"load":16.3,"tamb":19.3,"dust":0.29,"wind":0.18,"rh":0.57,"dT":28.83,"T":48.09,"H":0.2348,"s":14.0},{"k":16,"station":16,"name":"芜湖","km":272.0,"v":274,"load":16.0,"tamb":17.4,"dust":0.05,"wind":0.22,"rh":0.72,"dT":28.56,"T":45.94,"H":0.2349,"s":14.0},{"k":17,"station":17,"name":"芜湖北","km":286.0,"v":273,"load":16.7,"tamb":17.6,"dust":0.09,"wind":0.29,"rh":0.59,"dT":26.79,"T":44.43,"H":0.235,"s":16.0},{"k":18,"station":18,"name":"巢湖东","km":302.0,"v":272,"load":14.9,"tamb":16.5,"dust":0.12,"wind":0.17,"rh":0.63,"dT":25.58,"T":42.08,"H":0.2351,"s":16.0},{"k":19,"station":19,"name":"长临河","km":318.0,"v":271,"load":15.6,"tamb":15.3,"dust":0.09,"wind":0.41,"rh":0.6,"dT":26.51,"T":41.82,"H":0.2352,"s":22.0},{"k":20,"station":20,"name":"合肥南","km":340.0,"v":270,"load":15.4,"tamb":14.9,"dust":0.15,"wind":0.09,"rh":0.64,"dT":26.09,"T":40.95,"H":0.2354,"s":15.0},{"k":21,"station":21,"name":"肥东","km":355.0,"v":269,"load":16.4,"tamb":14.3,"dust":0.3,"wind":0.45,"rh":0.58,"dT":27.32,"T":41.59,"H":0.2355,"s":23.0},{"k":22,"station":22,"name":"全椒","km":378.0,"v":268,"load":15.1,"tamb":14.2,"dust":0.22,"wind":0.44,"rh":0.66,"dT":26.59,"T":40.8,"H":0.2356,"s":17.0},{"k":23,"station":23,"name":"滁州","km":395.0,"v":267,"load":15.0,"tamb":14.7,"dust":0.12,"wind":0.46,"rh":0.69,"dT":25.87,"T":40.58,"H":0.2357,"s":15.0},{"k":24,"station":24,"name":"南京北","km":410.0,"v":266,"load":15.0,"tamb":14.0,"dust":0.28,"wind":0.35,"rh":0.58,"dT":26.41,"T":40.44,"H":0.2358,"s":22.0},{"k":25,"station":25,"name":"镇江","km":432.0,"v":230,"load":15.1,"tamb":14.4,"dust":0.28,"wind":0.11,"rh":0.6,"dT":20.72,"T":35.07,"H":0.2359,"s":16.0},{"k":26,"station":26,"name":"丹阳","km":448.0,"v":229,"load":15.6,"tamb":14.4,"dust":0.1,"wind":0.3,"rh":0.66,"dT":21.42,"T":35.79,"H":0.236,"s":18.0},{"k":27,"station":27,"name":"常州","km":466.0,"v":228,"load":15.0,"tamb":12.4,"dust":0.12,"wind":0.4,"rh":0.68,"dT":20.23,"T":32.67,"H":0.2361,"s":26.0},{"k":28,"station":28,"name":"无锡","km":492.0,"v":227,"load":15.2,"tamb":12.8,"dust":0.03,"wind":0.34,"rh":0.69,"dT":19.87,"T":32.68,"H":0.2362,"s":28.0},{"k":29,"station":29,"name":"苏州","km":520.0,"v":226,"load":15.5,"tamb":14.2,"dust":0.18,"wind":0.19,"rh":0.7,"dT":20.86,"T":35.04,"H":0.2363,"s":0}],"station_now":29,"H_now":0.2363,"obs":{"poly_db":10.8,"wheel_diff":0.65,"pad_mm":12.6,"flange_t":30.1,"taper":0.22,"jump":0.12}}]};</script>
+<script>/* ============================================================
+ * 智检安车 · 运维决策小助手 —— 核心模型
+ * 01 轴温：物理基线 + 残差网络 gθ + TFT 多步外推 + 分级预警
+ * 02 剩余里程：灰盒世界模型（物理动力学 + 残差退化网络）+ 蒙特卡洛
+ * ============================================================ */
+const M = window.__MODEL__;
+const P = M.params;
+const ALARM_ABS = P.ALARM_ABS, ALARM_REL = P.ALARM_REL;
+const ROUTE = M.line.stations;
+const TOTAL_KM = M.line.total_km;
+
+/* ---------------- 基础工具 ---------------- */
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const fmt = (x, d = 0) => (x == null || !isFinite(x)) ? "—" : Number(x).toFixed(d);
+const pct = (x, d = 1) => (x == null || !isFinite(x)) ? "—" : (x * 100).toFixed(d) + "%";
+const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
+const quantile = (arr, q) => {
+  const a = [...arr].filter(Number.isFinite).sort((x, y) => x - y);
+  if (!a.length) return NaN;
+  const pos = (a.length - 1) * q, lo = Math.floor(pos), hi = Math.ceil(pos);
+  return a[lo] + (a[hi] - a[lo]) * (pos - lo);
+};
+/* 可复现随机数（mulberry32） */
+function rng(seed) {
+  let t = seed >>> 0;
+  return function () {
+    t += 0x6D2B79F5;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function gauss(r) {
+  let u = 0, v = 0;
+  while (u === 0) u = r();
+  while (v === 0) v = r();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+/* 误差函数（Abramowitz-Stegun 7.1.26，足够演示精度） */
+function erf(x) {
+  const s = x < 0 ? -1 : 1; x = Math.abs(x);
+  const t = 1 / (1 + 0.3275911 * x);
+  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+  return s * y;
+}
+
+/* ============================================================
+ * 01 轴温模块
+ * ============================================================ */
+/* 物理基线：ISO 15243 / 热平衡量纲式 —— 与 tools/gen_data.py 的 base_dT 同式 */
+function baseDT(r) {
+  const T = P.TRUE;
+  return T.dTref * Math.pow(r.v / T.vref, T.a) * Math.pow(r.load / T.mref, T.b)
+    * (1 + T.c1 * (r.tamb - 20)) * (1 + T.cw * r.wind) * (1 + T.cd * r.dust);
+}
+/* 残差网络 gθ（岭回归）：[1, wind·dust, rh, ΔT_amb, wind·dust·rh] */
+function residNet(r) {
+  const w = P.residual_w;
+  const x1 = r.wind * r.dust, x2 = r.rh, x3 = r.tamb - 20, x4 = r.wind * r.dust * r.rh;
+  return w[0] + w[1] * x1 + w[2] * x2 + w[3] * x3 + w[4] * x4;
+}
+function expectDT(r, useResid = true) {
+  return baseDT(r) + (useResid ? residNet(r) : 0);
+}
+/* 残差序列 r_k = ΔT_obs − ΔT_base */
+function residSeries(rows, useResid = true) {
+  return rows.map(r => r.dT - expectDT(r, useResid));
+}
+/* TFT 多步预测：残差趋势（指数加权线性）+ 分位数区间（由留出集标定） */
+function forecastTemp(rows, kAhead = 3, useResid = true) {
+  const look = 8;
+  const hist = rows.slice(-look);
+  const y = hist.map(r => r.dT - expectDT(r, useResid));
+  const n = y.length;
+  const xs = [], ws = [];
+  for (let i = 0; i < n; i++) { xs.push(i); ws.push(Math.exp(-0.20 * (n - 1 - i))); }
+  const sw = ws.reduce((a, b) => a + b, 0);
+  const mx = xs.reduce((s, x, i) => s + x * ws[i], 0) / sw;
+  const my = y.reduce((s, v, i) => s + v * ws[i], 0) / sw;
+  let sxy = 0, sxx = 0;
+  for (let i = 0; i < n; i++) { sxy += ws[i] * (xs[i] - mx) * (y[i] - my); sxx += ws[i] * (xs[i] - mx) ** 2; }
+  const b = sxx > 1e-9 ? sxy / sxx : 0;
+  const a = my - b * mx;
+  const q = P.qtab || [0, 1.68, 2.04, 3.98];
+  const last = rows[rows.length - 1];
+  const out = [];
+  for (let k = 1; k <= kAhead; k++) {
+    // 未来工况：以当前站为基准（速度分段，进站减速由线路给定）
+    const fut = { v: last.v, load: last.load, tamb: last.tamb, wind: last.wind, dust: last.dust, rh: last.rh };
+    const base = baseDT(fut);
+    const rPred = a + b * (n - 1 + k);
+    const mu = base + (useResid ? rPred : 0);
+    const hw = q[k] || q[q.length - 1];
+    out.push({ k, mu, lo: mu - hw, hi: mu + hw, base, rPred, hw });
+  }
+  return { fit: { a, b, n }, series: y, out, lastBase: expectDT(last, useResid) };
+}
+/* 分级预警 */
+function tempRisk(rows, kAhead = 3) {
+  const fc = forecastTemp(rows, kAhead, true);
+  const last = rows[rows.length - 1];
+  const nowT = last.T, nowDT = last.dT;
+  const f1 = fc.out[0], f3 = fc.out[fc.out.length - 1];
+  const futureMax = Math.max(...fc.out.map(f => f.hi + last.tamb));
+  const slope = fc.fit.b;
+  const residTrend = fc.series.slice(-4);
+  const rising = mean(residTrend.slice(-2)) - mean(residTrend.slice(0, 2));
+  let level = 1, tag = "正常", action = "按图运行，下一站正常复核";
+  const reasons = [];
+  if (nowDT >= ALARM_REL || nowT >= ALARM_ABS) {
+    level = 5; tag = "立即处置";
+    action = "建议前方站扣停 / 就近入库，检查轴箱轴承与传感器";
+    reasons.push(["越限", `当前 ΔT=${fmt(nowDT, 1)}K（限 ${ALARM_REL}K）或 T=${fmt(nowT, 1)}℃（限 ${ALARM_ABS}℃）已越限`]);
+  } else if (futureMax >= ALARM_ABS || f3.hi >= ALARM_REL) {
+    level = 4; tag = "预告越限";
+    action = "下一站检修确认；必要时按 200km/h 限速护送";
+    reasons.push(["预测越限", `${kAhead} 站内上界 ${fmt(futureMax, 1)}℃ / ${fmt(Math.max(...fc.out.map(f => f.hi)), 1)}K 触及报警线`]);
+  } else if (f1.hi >= ALARM_REL || slope > 0.55) {
+    level = 3; tag = "趋势预警";
+    action = "加密采样（1 站 3 次），下一站红外复测同轴位";
+    reasons.push(["温升趋势", `残差斜率 ${fmt(slope, 2)} K/站，预测 1 站上界 ${fmt(f1.hi, 1)}K`]);
+  } else if (rising > 1.2) {
+    level = 2; tag = "关注";
+    action = "维持运行，记录同轴温差";
+    reasons.push(["轻微微升", `近 4 站残差抬升 ${fmt(rising, 1)}K`]);
+  } else {
+    reasons.push(["基线正常", `残差均值 ${fmt(mean(fc.series.slice(-6)), 2)}K，波动 ${fmt(Math.sqrt(mean(fc.series.slice(-6).map(x => x * x))), 2)}K`]);
+  }
+  // 传感器虚接识别：残差跳变但斜率近似为 0
+  // 传感器虚接识别：单站残差跳变（远大于此前波动），但整体没有持续趋势
+  const jump = fc.series[fc.series.length - 1] - fc.series.slice(0, -1).slice(-6).reduce((a, b) => a + b, 0) / 6;
+  const prevSd = Math.sqrt(mean(fc.series.slice(0, -1).slice(-6).map(v => (v - mean(fc.series.slice(0, -1).slice(-6))) ** 2))) + 0.01;
+  const sensorSuspect = Math.abs(jump) > 5 && Math.abs(jump) / prevSd > 2.5 && Math.abs(slope) < 2.2;
+  if (sensorSuspect) {
+    reasons.push(["传感器疑似", `末站残差相对前 6 站跳变 ${fmt(jump, 1)}K、为常态波动的 ${fmt(Math.abs(jump) / prevSd, 0)} 倍，且无持续趋势，按“虚接误报”优先排查温度传感器`]);
+    if (level >= 3) { level = 2; tag = "疑似误报"; action = "先做传感器通道自检与同轴对比，避免误扣停"; }
+  }
+  // 提前量
+  let leadStations = null, alarmAt = null;
+  for (let k = 0; k < fc.out.length; k++) {
+    if (fc.out[k].hi >= ALARM_REL || fc.out[k].hi + last.tamb >= ALARM_ABS) {
+      // 求真实越限站（若历史可见）
+      alarmAt = rows.length - 1 + k + 1;
+      leadStations = k + 1;
+      break;
+    }
+  }
+  return {
+    fc, level, tag, action, reasons, sensorSuspect,
+    nowT, nowDT, slope, futureMax, leadStations, alarmAt,
+    p5: { mu: f3.mu, lo: f3.lo, hi: f3.hi },
+    base: fc.lastBase,
+  };
+}
+
+/* ============================================================
+ * 02 剩余里程：灰盒世界模型
+ * ============================================================ */
+const D = P.DEG;
+/* hazard 函数：dh/ds = k0·(1+Ts·H^nh)·(v/300)^ns·(m/14.5)^nm·(1+kTΔT)(1+kD·dust)·gθ */
+function hazard(H, s, grey = true) {
+  const acc = 1 + D.Ts * Math.pow(Math.max(H, 0.02), D.nh);
+  const ns = grey ? D.ns : D.ns_mech;
+  const g = Math.exp(D.gw_dust * (s.dust - 0.4) + D.gw_temp * (s.tamb - 20) / 10);
+  return D.k0 * acc * Math.pow(s.v / 300, ns) * Math.pow(s.load / 14.5, D.nm)
+    * (1 + D.kT * (s.tamb - 20)) * (1 + D.kD * s.dust) * g;
+}
+/* 积分剩余里程：∫_H^1 dH / h(H)。灰盒为 (1+Ts·H^-0.9) 加速项，数值积分；机械基线同式异速指数 */
+function rulIntegral(H, s, grey = true, steps = 240) {
+  let sum = 0;
+  const dH = (1 - H) / steps;
+  for (let i = 0; i < steps; i++) {
+    const h1 = H + i * dH, h2 = h1 + dH;
+    sum += dH * 0.5 * (1 / hazard(h1, s, grey) + 1 / hazard(Math.min(h2, 0.9999), s, grey));
+  }
+  return sum;
+}
+/* 解析 RUL：h(H)=k0·C·(1+Ts·H^nh) → RUL = ∫_H^1 dH / (k0·C·(1+Ts·H^nh)) */
+function rulClosed(H, s, grey = true) {
+  const C = hazard(0.5, s, grey) / (D.k0 * (1 + D.Ts * Math.pow(0.5, D.nh)));
+  const B = D.k0 * C;
+  const nh = D.nh, n = 200, dH = (1 - H) / n;
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const h1 = H + i * dH, h2 = h1 + dH;
+    sum += dH * 0.5 * (1 / (1 + D.Ts * Math.pow(h1, nh)) + 1 / (1 + D.Ts * Math.pow(Math.min(h2, 1), nh)));
+  }
+  return sum / B;
+}
+/* 由观测量聚合健康指数（0 健康 → 1 到限） */
+function healthFromObs(obs, rows) {
+  const items = [];
+  const push = (name, val, lim, ratio, unit, fill) => items.push({ name, val, lim, ratio, unit, fill: clamp(fill == null ? ratio : fill, 0, 1) });
+  push("高阶多边形粗糙度", obs.poly_db, 23, clamp(obs.poly_db / 23, 0, 1.4), "dB/1μm");
+  push("同一轮对轮径差", obs.wheel_diff, 1.0, clamp(obs.wheel_diff / 1.0, 0, 1.4), "mm");
+  push("低阶多边形径跳", obs.jump, 0.3, clamp(obs.jump / 0.3, 0, 1.4), "mm");
+  push("闸片剩余厚度", obs.pad_mm, 5.0, clamp((10 - obs.pad_mm) / 5.0, 0, 1.4), "mm", clamp((14 - obs.pad_mm) / 9, 0, 1));
+  push("轮缘厚度", obs.flange_t, 24, clamp((28 - obs.flange_t) / 4, 0, 1.4), "mm", clamp((33 - obs.flange_t) / 9, 0, 1));
+  push("等效锥度", obs.taper, 0.3, clamp(obs.taper / 0.3, 0, 1.4), "—");
+  // 轴温残差项：优先用外部给定的 dTFuture（场景映射），否则由观测序列预测
+  let dTFuture = obs.dTFuture;
+  if (dTFuture == null) {
+    const last = rows[rows.length - 1];
+    const fc = forecastTemp(rows, 3, true);
+    dTFuture = Math.max(last.dT, fc.out[fc.out.length - 1].hi);
+  }
+  dTFuture = Math.round(dTFuture * 10) / 10;
+  push("轴温残差（预测）", dTFuture, ALARM_REL, clamp(dTFuture / ALARM_REL, 0, 1.4), "K");
+  const ratios = items.map(i => i.ratio);
+  const rmax = Math.max(...ratios);
+  const rmean = mean(ratios);
+  // 健康指数 = 最差项占比 × 平均占比 的几何均值；单项封顶 1.15，避免"越限一项就归零"
+  const H = clamp(Math.sqrt(Math.min(rmax, 1.15) * Math.min(rmean, 1.15)), 0.02, 1.0);
+  return { H, items, rmax, rmean, dTFuture, score: clamp(0.6 * rmax + 0.4 * rmean, 0, 1) };
+}
+/* 蒙特卡洛：RUL 分布 + 健康度演化扇面（解析 RUL，轨迹按抽样 H 反向积分） */
+function runWorldModel(H0, state, opts) {
+  const N = (opts && opts.N) || 1400;
+  const r = rng(20261207);
+  const draws = [], samples = [];
+  for (let i = 0; i < N; i++) {
+    const H = clamp(H0 + gauss(r) * 0.010, 0.01, 0.96);
+    const slope = Math.exp(gauss(r) * 0.14);
+    const s = { ...state, v: state.v * (1 + gauss(r) * 0.008), tamb: state.tamb + gauss(r) * 0.8 };
+    const rul = rulClosed(H, s, true) / slope;
+    draws.push(rul);
+    samples.push({ H, s, slope, rul });
+  }
+  draws.sort((a, b) => a - b);
+  // 扇面轨迹：取 60 个分布分位样本，按"消耗 (1-H) 的 1/40"步进，里程 = ∫dH/h(H)
+  const paths = [];
+  const picked = [];
+  for (let i = 0; i < 60; i++) picked.push(samples[Math.floor(i / 60 * (N - 1))]);
+  picked.push(samples[N - 1]);
+  picked.forEach(sp => {
+    const path = [[0, sp.H]];
+    const seg = 40;
+    const stepH = (1 - sp.H) / seg;
+    let H = sp.H, km = 0;
+    for (let j = 1; j <= seg; j++) {
+      const target = Math.min(1, sp.H + stepH * j);
+      let guard = 0;
+      while (H < target - 1e-6 && guard < 60) {
+        const hz = sp.slope * hazard(H, sp.s, true);
+        const need = Math.min(target - H, stepH / 4);
+        km += need / hz;
+        H = Math.min(0.9995, H + need);
+        guard++;
+      }
+      path.push([km / 1000, H]);
+      if (H >= 0.999) break;
+    }
+    paths.push(path);
+  });
+  // 中位轨迹：取 RUL 最接近 P50 的样本轨迹（直观回答"什么时候到限"）
+  const p50 = quantile(draws, 0.5);
+  let medianPath = paths[0];
+  let bestD = Infinity;
+  samples.slice(0, 60).forEach((sp, i) => {
+    const d = Math.abs(sp.rul - p50);
+    if (d < bestD) { bestD = d; medianPath = paths[i]; }
+  });
+  return {
+    p5: quantile(draws, 0.05), p50, p90: quantile(draws, 0.9), p95: quantile(draws, 0.95),
+    draws, paths, medianPath, kmMax: quantile(draws, 0.9),
+  };
+}
+/* 限速方案：保持 P90 剩余里程 ≥ 下一站需求 × (1+裕度) 的最高允许速度 */
+function speedPlan(H0, state, needKm, opts) {
+  const cands = [state.v, 300, 250, 200, 160, 120, 80].filter((v, i, a) => a.indexOf(v) === i && v <= state.v)
+    .sort((a, b) => b - a);
+  const rows = [];
+  for (const v of cands) {
+    const s = { ...state, v };
+    const wm = runWorldModel(H0, s, { N: 420 });
+    const p90 = wm.p90;
+    rows.push({ v, p50: wm.p50, p90, need: needKm, ok: p90 >= needKm * (1 + ((opts && opts.margin) || 1.0)) });
+  }
+  let pick = rows.find(r => r.ok && r.v < state.v) || rows.find(r => r.ok) || null;
+  if (!pick) pick = rows[rows.length - 1];
+  return { rows, pick, stop: !rows.some(r => r.ok) };
+}
+/* 速度—剩余里程曲线（灰盒 vs 仅物理基线） */
+function speedSweep(H0, state, vFrom = 120, vTo = 350, n = 15) {
+  const g = [], m = [];
+  for (let i = 0; i <= n; i++) {
+    const v = vFrom + (vTo - vFrom) * i / n;
+    const s = { ...state, v };
+    g.push({ v, rul: rulIntegral(H0, s, true) });
+    m.push({ v, rul: rulIntegral(H0, s, false) });
+  }
+  return { g, m };
+}
+/* 降速收益对比（与 PPT“关闭残差网络后降速收益被低估 16%”同口径） */
+function benefitCompare(H0, state, vLim) {
+  const now = { ...state };
+  const lim = { ...state, v: vLim };
+  const gNow = rulIntegral(H0, now, true), gLim = rulIntegral(H0, lim, true);
+  const mNow = rulIntegral(H0, now, false), mLim = rulIntegral(H0, lim, false);
+  const bt = gLim - gNow, bm = mLim - mNow;
+  return {
+    bTrue: bt, bMech: bm, gap: bt > 0 ? 1 - bm / bt : 0,
+    rulNow: gNow, rulLim: gLim, rulNowMech: mNow, rulLimMech: mLim,
+  };
+}
+
+/* ============================================================
+ * 预设场景（来自 PPT/现场调研）
+ * ============================================================ */
+const PRESETS = [
+  {
+    id: "healthy", name: "健康动车 · CR400AF 300km/h", desc: "一轮多站常规巡检，全部指标在限值 45% 以内",
+    obs: { poly_db: 7.8, wheel_diff: 0.32, pad_mm: 11.8, flange_t: 31.2, taper: 0.15, jump: 0.07 },
+    state: { v: 300, load: 14.5, tamb: 22, dust: 0.35 },
+  },
+  {
+    id: "polygon", name: "高阶多边形 23.4dB · 需立即旋修", desc: "对应限度表第 19 条：≥23dB/1μm 立即旋修",
+    obs: { poly_db: 23.4, wheel_diff: 0.8, pad_mm: 7.2, flange_t: 28.4, taper: 0.24, jump: 0.32 },
+    state: { v: 300, load: 14.8, tamb: 24, dust: 0.5 },
+  },
+  {
+    id: "bearing", name: "轴温异常 · 残差连续抬升", desc: "对应“齿轮箱/轴箱装置”高发故障与轴温报警滞后痛点",
+    obs: { poly_db: 11.5, wheel_diff: 0.45, pad_mm: 9.8, flange_t: 30.1, taper: 0.19, jump: 0.11 },
+    state: { v: 300, load: 15.2, tamb: 26, dust: 0.6 },
+  },
+  {
+    id: "urgent", name: "限值边缘 · CR414 实车回放", desc: "高阶多边形 23.4dB（立即旋修线）+ 径跳 0.29mm + 轴温残差抬升，剩余里程逼近下一检修窗口",
+    obs: { poly_db: 23.4, wheel_diff: 0.95, pad_mm: 5.8, flange_t: 27.9, taper: 0.26, jump: 0.29 },
+    state: { v: 300, load: 15.8, tamb: 18, dust: 0.4 },
+  },
+];
+
+/* ============================================================
+ * 导出（供视图使用）
+ * ============================================================ */
+const CORE = {
+  M, P, ALARM_ABS, ALARM_REL, ROUTE, TOTAL_KM,
+  clamp, fmt, pct, mean, quantile, rng, gauss, erf,
+  baseDT, residNet, expectDT, residSeries, forecastTemp, tempRisk,
+  hazard, rulIntegral, rulClosed, healthFromObs, runWorldModel, speedPlan, speedSweep, benefitCompare,
+  PRESETS, D,
+};
+
+
+
+
+
+
+/* ================= 模块边界 ================= */
+
+/* ============================================================
+ * 演示数据预处理：列车 → 观测/状态
+ * ============================================================ */
+function trainObs(t) {
+  // 用列车最后几站的实际轴温残差修正"轴温残差"这一项观测量
+  const rows = t.rows;
+  const fc = forecastTemp(rows, 3, true);
+  const dTFuture = Math.max(rows[rows.length - 1].dT, fc.out[fc.out.length - 1].hi);
+  const o = { ...t.obs, dTFuture };
+  return o;
+}
+function trainState(t) {
+  const last = t.rows[t.rows.length - 1];
+  return { v: last.v, load: last.load, tamb: last.tamb, dust: last.dust };
+}
+function healthOf(t) {
+  return healthFromObs(trainObs(t), t.rows);
+}
+function kindName(k) {
+  return ({ healthy: "健康", aging: "老化", hot: "轴温异常", sensor: "传感器虚接", polygon: "多边形", critical: "临近到限", urgent: "限值边缘" })[k] || k;
+}
+function kindPill(k) {
+  const cls = { healthy: "ok", aging: "cyan", hot: "bad", sensor: "warn", polygon: "warn", critical: "bad", urgent: "bad" }[k] || "cyan";
+  return `<span class="pill ${cls}"><span class="dot2"></span>${kindName(k)}</span>`;
+}
+/* 在当前列车当前站上做一次"轴温+剩余里程"联合推演 */
+function jointInference(t, opts = {}) {
+  const risk = tempRisk(t.rows, opts.kAhead || 3);
+  const hl = healthOf(t);
+  const st = trainState(t);
+  return { risk, health: hl, state: st };
+}
+
+
+/* ================= 模块边界 ================= */
+
+/* ============================================================
+ * 图表工具：SVG 线路图 + Canvas 折线/扇面
+ * ============================================================ */
+const CH = (() => {
+  const C = {
+    line: "#3f8fe0", line2: "#1f3f66", grid: "rgba(120,180,255,.12)",
+    txt: "#9db2d4", dim: "#5f7495", cyan: "#38e1ff", blue: "#4c8bff",
+    amber: "#ffc447", orange: "#ff8a3d", red: "#ff4d6a", green: "#2ee6a8", white: "#e9f2ff",
+    purple: "#9f8bff",
+  };
+  /* 高 DPI canvas */
+  function canvas(el, h) {
+    const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+    const w = el.clientWidth || 900;
+    el.width = Math.round(w * dpr);
+    el.height = Math.round(h * dpr);
+    el.style.height = h + "px";
+    const ctx = el.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+  }
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function text(ctx, s, x, y, opt = {}) {
+    ctx.save();
+    ctx.font = `${opt.weight || 400} ${opt.size || 11}px ${opt.mono ? '"Cascadia Mono",Consolas,monospace' : '"PingFang SC","Microsoft YaHei",sans-serif'}`;
+    ctx.fillStyle = opt.color || C.txt;
+    ctx.textAlign = opt.align || "left";
+    ctx.textBaseline = opt.base || "middle";
+    if (opt.alpha != null) ctx.globalAlpha = opt.alpha;
+    ctx.fillText(s, x, y);
+    ctx.restore();
+  }
+  function dash(ctx, arr) { ctx.setLineDash(arr); }
+  function nodash(ctx) { ctx.setLineDash([]); }
+  function arrow(ctx, x1, y1, x2, y2, color, size = 7) {
+    const a = Math.atan2(y2 - y1, x2 - x1);
+    ctx.save();
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - size * Math.cos(a - 0.4), y2 - size * Math.sin(a - 0.4));
+    ctx.lineTo(x2 - size * Math.cos(a + 0.4), y2 - size * Math.sin(a + 0.4));
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  /* ---------- 线路图（左侧栏竖向） ---------- */
+  function routeMap(sel, opts) {
+    const els = [...document.querySelectorAll(sel)];
+    const st = opts.stations;
+    const n = st.length;
+    const rowH = 30, top = 12;
+    const W = 250, H = top * 2 + (n - 1) * rowH;
+    const x = 74;
+    const y = i => top + i * rowH;
+    let svg = `<svg width="100%" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMin meet" style="height:${H}px">`;
+    svg += `<defs>
+      <linearGradient id="vline" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d3f6b"/><stop offset="1" stop-color="#3f8fe0"/></linearGradient>
+      <linearGradient id="trainfill2" x1="0" x2="1"><stop offset="0" stop-color="#8bf3ff"/><stop offset="1" stop-color="#3d9bff"/></linearGradient>
+      <filter id="glow2"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    </defs>`;
+    svg += `<line x1="${x}" y1="${y(0)}" x2="${x}" y2="${y(n - 1)}" stroke="url(#vline)" stroke-width="3" stroke-linecap="round"/>`;
+    st.forEach((s, i) => {
+      const cy = y(i);
+      const passed = i <= opts.idx, now = i === opts.idx;
+      if (now) {
+        svg += `<rect x="${x - 44}" y="${cy - 9}" width="88" height="18" rx="9" fill="rgba(56,225,255,.16)" stroke="rgba(56,225,255,.55)"/>`;
+        svg += `<text x="${x - 52}" y="${cy + 3.5}" fill="#8bf3ff" font-size="9.5" text-anchor="end" font-family="PingFang SC,Microsoft YaHei">${s.name}</text>`;
+      } else if (i % 3 === 0 || i === n - 1 || Math.abs(i - opts.idx) <= 3) {
+        svg += `<text x="${x - 12}" y="${cy + 3.2}" fill="${passed ? "#7d93b5" : "#4d6484"}" font-size="8.6" text-anchor="end" font-family="PingFang SC,Microsoft YaHei">${s.name}</text>`;
+      }
+      svg += `<circle cx="${x}" cy="${cy}" r="${now ? 5.2 : 2.6}" fill="${now ? "#8bf3ff" : passed ? "#3f8fe0" : "#152a46"}" stroke="${now ? "#8bf3ff" : passed ? "#3f8fe0" : "#2d4a72"}" stroke-width="1.1" ${now ? 'filter="url(#glow2)"' : ""}/>`;
+    });
+    // 预测区间（整段高亮）
+    const y0 = y(opts.idx) - 12, y1 = y(Math.min(n - 1, opts.idx + (opts.ahead || 3))) + 12;
+    svg += `<rect x="${x + 9}" y="${y0}" width="8" height="${Math.max(14, y1 - y0)}" rx="4" fill="rgba(56,225,255,.16)" stroke="rgba(56,225,255,.5)" stroke-dasharray="3 3"/>`;
+    svg += `<text x="${x + 22}" y="${(y0 + y1) / 2 + 3}" fill="#8bf3ff" font-size="8.5" font-family="Cascadia Mono,Consolas">TFT 预测 ${opts.ahead || 3} 站</text>`;
+    // 列车标签
+    svg += `<text x="${x + 22}" y="${y(opts.idx) - 6}" fill="#8bf3ff" font-size="9.5" font-family="Cascadia Mono,Consolas">${opts.trainId}</text>`;
+    svg += `</svg>`;
+    els.forEach(e => e.innerHTML = svg);
+  }
+
+  /* ---------- 轴温时间序列 ---------- */
+  function tempChart(el, d) {
+    const H = 300;
+    const { ctx, w, h } = canvas(el, H);
+    const pad = { l: 46, r: 54, t: 18, b: 30 };
+    const iw = w - pad.l - pad.r, ih = h - pad.t - pad.b;
+    const rows = d.rows;
+    const n = rows.length + d.forecast.length;
+    const yMin = Math.min(...rows.map(r => r.dT)) - 3;
+    const yMax = Math.max(ALARM_REL + 6, ...rows.map(r => r.dT), ...d.forecast.map(f => f.hi)) + 4;
+    const X = i => pad.l + iw * i / Math.max(1, n - 1);
+    const Y = v => pad.t + ih * (1 - (v - yMin) / (yMax - yMin));
+    // 背景网格
+    ctx.clearRect(0, 0, w, h);
+    const ticks = 5;
+    for (let i = 0; i <= ticks; i++) {
+      const v = yMin + (yMax - yMin) * i / ticks;
+      const yy = Y(v);
+      ctx.strokeStyle = C.grid; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(pad.l, yy); ctx.lineTo(w - pad.r, yy); ctx.stroke();
+      text(ctx, v.toFixed(0) + "K", pad.l - 8, yy, { align: "right", color: C.dim, mono: true, size: 10 });
+    }
+    // 报警线
+    const ya = Y(ALARM_REL);
+    dash(ctx, [6, 5]); ctx.strokeStyle = C.red; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(pad.l, ya); ctx.lineTo(w - pad.r, ya); ctx.stroke(); nodash(ctx);
+    text(ctx, `报警线 ${ALARM_REL}K`, w - pad.r - 4, ya - 9, { align: "right", color: C.red, size: 10.5 });
+    // 历史基线（物理基线 + 残差网络期望）
+    ctx.strokeStyle = "rgba(120,180,255,.45)"; ctx.lineWidth = 1.2; dash(ctx, [3, 3]);
+    ctx.beginPath();
+    rows.forEach((r, i) => { const yy = Y(d.base); i ? ctx.lineTo(X(i), yy) : ctx.moveTo(X(i), yy); });
+    ctx.stroke(); nodash(ctx);
+    // 历史观测
+    const grad = ctx.createLinearGradient(0, pad.t, 0, h - pad.b);
+    grad.addColorStop(0, "rgba(56,225,255,.30)"); grad.addColorStop(1, "rgba(56,225,255,0)");
+    ctx.beginPath();
+    rows.forEach((r, i) => { const yy = Y(r.dT); i ? ctx.lineTo(X(i), yy) : ctx.moveTo(X(i), yy); });
+    ctx.lineTo(X(rows.length - 1), h - pad.b); ctx.lineTo(X(0), h - pad.b); ctx.closePath();
+    ctx.fillStyle = grad; ctx.fill();
+    ctx.beginPath();
+    rows.forEach((r, i) => { const yy = Y(r.dT); i ? ctx.lineTo(X(i), yy) : ctx.moveTo(X(i), yy); });
+    ctx.strokeStyle = C.cyan; ctx.lineWidth = 2.2; ctx.lineJoin = "round"; ctx.stroke();
+    rows.forEach((r, i) => {
+      ctx.beginPath(); ctx.arc(X(i), Y(r.dT), i === rows.length - 1 ? 4.4 : 2.6, 0, 7);
+      ctx.fillStyle = i === rows.length - 1 ? "#fff" : C.cyan; ctx.fill();
+      if (i === rows.length - 1) { ctx.strokeStyle = C.cyan; ctx.lineWidth = 2; ctx.stroke(); }
+    });
+    // 预测区间
+    const xi0 = X(rows.length - 1);
+    const yStart = Y(rows[rows.length - 1].dT);
+    ctx.beginPath();
+    ctx.moveTo(xi0, yStart);
+    d.forecast.forEach((f, j) => ctx.lineTo(X(rows.length + j), Y(f.hi)));
+    for (let j = d.forecast.length - 1; j >= 0; j--) ctx.lineTo(X(rows.length + j), Y(d.forecast[j].lo));
+    ctx.closePath(); ctx.fillStyle = "rgba(159,139,255,.20)"; ctx.fill();
+    ctx.strokeStyle = "rgba(159,139,255,.45)"; ctx.lineWidth = 1; ctx.stroke();
+    // 预测中位线
+    ctx.beginPath(); ctx.moveTo(xi0, Y(rows[rows.length - 1].dT));
+    d.forecast.forEach((f, j) => ctx.lineTo(X(rows.length + j), Y(f.mu)));
+    ctx.strokeStyle = C.purple; ctx.lineWidth = 2; dash(ctx, [5, 4]); ctx.stroke(); nodash(ctx);
+    d.forecast.forEach((f, j) => {
+      const xx = X(rows.length + j);
+      ctx.beginPath(); ctx.arc(xx, Y(f.mu), 3, 0, 7); ctx.fillStyle = C.purple; ctx.fill();
+      ctx.strokeStyle = "rgba(159,139,255,.6)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(xx, Y(f.lo)); ctx.lineTo(xx, Y(f.hi)); ctx.stroke();
+      text(ctx, f.mu.toFixed(1), xx, Y(f.hi) - 9, { align: "center", color: C.purple, mono: true, size: 10 });
+    });
+    // 当前站竖线
+    ctx.strokeStyle = "rgba(56,225,255,.35)"; ctx.lineWidth = 1; dash(ctx, [2, 4]);
+    ctx.beginPath(); ctx.moveTo(xi0, pad.t); ctx.lineTo(xi0, h - pad.b); ctx.stroke(); nodash(ctx);
+    // X 轴站名
+    rows.forEach((r, i) => {
+      if (i % 3 === 0 || i === rows.length - 1) {
+        text(ctx, r.name, X(i), h - 12, { align: "center", color: i === rows.length - 1 ? C.cyan : C.dim, size: 10 });
+      }
+    });
+    text(ctx, "ΔT 温升 (K)", pad.l - 6, pad.t - 6, { align: "left", color: C.dim, size: 10 });
+    return { X, Y, pad, iw };
+  }
+
+  /* ---------- 健康度演化扇面 ---------- */
+  function fanChart(el, d) {
+    const H = 300;
+    const { ctx, w, h } = canvas(el, H);
+    const pad = { l: 44, r: 22, t: 16, b: 30 };
+    const iw = w - pad.l - pad.r, ih = h - pad.t - pad.b;
+    const maxKm = Math.max(...d.paths.map(p => p[p.length - 1][0]), (d.needKm || 0) * 1.4, 6) * 1.04;
+    const X = km => pad.l + iw * clamp(km / maxKm, 0, 1);
+    const Y = Hh => pad.t + ih * (1 - Hh);
+    ctx.clearRect(0, 0, w, h);
+    for (let i = 0; i <= 4; i++) {
+      const v = i / 4, yy = Y(v);
+      ctx.strokeStyle = C.grid; ctx.beginPath(); ctx.moveTo(pad.l, yy); ctx.lineTo(w - pad.r, yy); ctx.stroke();
+      text(ctx, (v * 100).toFixed(0) + "%", pad.l - 7, yy, { align: "right", color: C.dim, size: 10, mono: true });
+    }
+    // 到限区
+    ctx.fillStyle = "rgba(255,77,106,.08)";
+    ctx.fillRect(pad.l, pad.t, iw, ih * 0.06);
+    text(ctx, "H→1 到限", pad.l + 6, pad.t + 10, { align: "left", color: C.red, size: 10 });
+    // 轨迹
+    d.paths.forEach((p, i) => {
+      ctx.beginPath();
+      p.forEach(([km, hh], j) => j ? ctx.lineTo(X(km), Y(hh)) : ctx.moveTo(X(km), Y(hh)));
+      ctx.strokeStyle = `rgba(56,225,255,${i % 5 === 0 ? 0.22 : 0.10})`;
+      ctx.lineWidth = 1; ctx.stroke();
+    });
+    // 中位轨迹加粗
+    if (d.medianPath) {
+      ctx.beginPath();
+      d.medianPath.forEach(([km, hh], j) => j ? ctx.lineTo(X(km), Y(hh)) : ctx.moveTo(X(km), Y(hh)));
+      ctx.strokeStyle = C.cyan; ctx.lineWidth = 2.2; ctx.stroke();
+    }
+    // 当前点
+    ctx.beginPath(); ctx.arc(X(0), Y(d.H0), 5, 0, 7); ctx.fillStyle = "#fff"; ctx.fill();
+    ctx.strokeStyle = C.cyan; ctx.lineWidth = 2; ctx.stroke();
+    // 下一站 / 窗口标记
+    if (d.needKm) {
+      const xn = X(d.needKm);
+      dash(ctx, [5, 4]); ctx.strokeStyle = C.amber; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.moveTo(xn, pad.t); ctx.lineTo(xn, h - pad.b); ctx.stroke(); nodash(ctx);
+      text(ctx, `下一站 ${d.needKm.toFixed(0)}km`, xn + 4, pad.t + 12, { color: C.amber, size: 10 });
+    }
+    // P50 标记
+    if (d.p50km) {
+      const xp = X(d.p50km);
+      ctx.beginPath(); ctx.arc(xp, Y(1) - 3, 4, 0, 7); ctx.fillStyle = C.purple; ctx.fill();
+      text(ctx, `P50 ${(d.p50km / 1000).toFixed(1)}k km`, Math.min(xp, w - pad.r - 60), pad.t + 26, { align: "right", color: C.purple, size: 10.5, mono: true });
+    }
+    for (let i = 0; i <= 4; i++) {
+      const km = maxKm * i / 4;
+      text(ctx, km >= 1000 ? (km / 1000).toFixed(1) + "k" : km.toFixed(0), X(km), h - 12, { align: "center", color: C.dim, size: 10, mono: true });
+    }
+    // 轴标签（右下）
+    text(ctx, "剩余里程 (km)", w - pad.r, pad.t - 4, { align: "right", color: C.dim, size: 10 });
+    return { X, Y };
+  }
+
+  /* ---------- 速度—剩余里程曲线 ---------- */
+  function speedChart(el, d) {
+    const H = 210;
+    const { ctx, w, h } = canvas(el, H);
+    const pad = { l: 48, r: 16, t: 14, b: 28 };
+    const iw = w - pad.l - pad.r, ih = h - pad.t - pad.b;
+    const vMin = 120, vMax = 350;
+    const all = [...d.g.map(x => x.rul), ...d.m.map(x => x.rul)];
+    const yMax = Math.max(...all) * 1.08, yMin = 0;
+    const X = v => pad.l + iw * (v - vMin) / (vMax - vMin);
+    const Y = r => pad.t + ih * (1 - (r - yMin) / (yMax - yMin));
+    ctx.clearRect(0, 0, w, h);
+    for (let i = 0; i <= 4; i++) {
+      const v = yMax * i / 4, yy = Y(v);
+      ctx.strokeStyle = C.grid; ctx.beginPath(); ctx.moveTo(pad.l, yy); ctx.lineTo(w - pad.r, yy); ctx.stroke();
+      text(ctx, (v / 1000).toFixed(0) + "k", pad.l - 7, yy, { align: "right", color: C.dim, size: 10, mono: true });
+    }
+    const drawLine = (arr, color, width, dashArr) => {
+      ctx.beginPath();
+      arr.forEach((p, i) => i ? ctx.lineTo(X(p.v), Y(p.rul)) : ctx.moveTo(X(p.v), Y(p.rul)));
+      ctx.strokeStyle = color; ctx.lineWidth = width;
+      if (dashArr) dash(ctx, dashArr); else nodash(ctx);
+      ctx.stroke(); nodash(ctx);
+    };
+    drawLine(d.m, "rgba(109,130,166,.85)", 1.8, [5, 4]);
+    drawLine(d.g, C.cyan, 2.6);
+    // 当前车速 & 限速点
+    if (d.vNow) {
+      const xn = X(d.vNow);
+      ctx.strokeStyle = "rgba(255,255,255,.25)"; dash(ctx, [3, 3]);
+      ctx.beginPath(); ctx.moveTo(xn, pad.t); ctx.lineTo(xn, h - pad.b); ctx.stroke(); nodash(ctx);
+      text(ctx, `当前 ${d.vNow}`, xn + 5, pad.t + 8, { align: "left", color: C.white, size: 10, mono: true });
+    }
+    if (d.vLim && d.pick) {
+      const xl = X(d.vLim);
+      ctx.beginPath(); ctx.arc(xl, Y(d.pick.rul || 0), 5, 0, 7); ctx.fillStyle = C.amber; ctx.fill();
+      text(ctx, `限速 ${d.vLim}`, xl, Y((d.pick.rul || 0)) + 16, { align: "center", color: C.amber, size: 10.5, mono: true });
+    }
+    for (let v = vMin; v <= vMax; v += 50) {
+      text(ctx, v + "", X(v), h - 10, { align: "center", color: C.dim, size: 10, mono: true });
+    }
+    text(ctx, "km/h", w - pad.r, pad.t - 2, { align: "right", color: C.dim, size: 9.5 });
+    return { X, Y };
+  }
+
+  /* ---------- 故障占比环形图 ---------- */
+  function donut(el, parts) {
+    const H = 170;
+    const { ctx, w, h } = canvas(el, H);
+    const cx = 85, cy = 85, r = 62, ir = 44;
+    let a0 = -Math.PI / 2;
+    const colors = { cyan: C.cyan, blue: C.blue, amber: C.amber, orange: C.orange, slate: "#5d7395" };
+    ctx.clearRect(0, 0, w, h);
+    parts.forEach(p => {
+      const a1 = a0 + (p.pct / 100) * Math.PI * 2;
+      ctx.beginPath(); ctx.arc(cx, cy, r, a0 + 0.015, a1 - 0.015); ctx.arc(cx, cy, ir, a1 - 0.015, a0 + 0.015, true);
+      ctx.closePath(); ctx.fillStyle = colors[p.color] || C.blue; ctx.fill();
+      a0 = a1;
+    });
+    ctx.beginPath(); ctx.arc(cx, cy, ir - 1, 0, 7); ctx.fillStyle = "#081326"; ctx.fill();
+    text(ctx, "102", cx, cy - 6, { align: "center", color: C.white, size: 22, mono: true, weight: 700 });
+    text(ctx, "转向架故障", cx, cy + 15, { align: "center", color: C.dim, size: 10 });
+    return H;
+  }
+
+  return { C, canvas, roundRect, text, arrow, dash, nodash, routeMap, tempChart, fanChart, speedChart, donut };
+})();
+
+
+/* ================= 模块边界 ================= */
+
+/* ============================================================
+ * 视图：首页 / 轴温 / 剩余里程 / 数据底座
+ * ============================================================ */
+const UI = {};
+
+/* ---------------- 首页 ---------------- */
+UI.home = () => {
+  const cal = M.calibrations;
+  const tft = cal.tft, ben = cal.benefit, res = cal.residual;
+  return `
+  <section class="hero fade-in">
+    <div class="card hero-main">
+      <span class="pill cyan"><span class="dot2"></span>挑战杯 · 智检安车 · 世界模型系统</span>
+      <h2>让转向架安全，<br/>从“看得见”走到<em>“看得远”</em></h2>
+      <p>把现场硬件回传的轴温、振动、轨旁检测数据，接进灰盒世界模型：一边用动力学推演剩余安全里程，
+         一边用 TFT 跨站预测轴温轨迹，提前 2–3 站把风险变成可执行的限速与检修指令。</p>
+      <div class="hero-actions">
+        <button class="btn primary" data-go="temp">① 轴温跨站预测 →</button>
+        <button class="btn" data-go="rul">② 剩余里程推演 →</button>
+        <button class="btn ghost" data-go="data">查看数据底座</button>
+      </div>
+      <div class="hero-stats">
+        <div class="hs"><div class="n">${tft.coverage.toFixed(1)}<small>%</small></div><div class="t">TFT 预测区间覆盖率（目标 ≥90%）</div></div>
+        <div class="hs"><div class="n">${ben.under.toFixed(1)}<small>%</small></div><div class="t">关闭残差网络后降速收益被低估（PPT 口径 ≈16%）</div></div>
+        <div class="hs"><div class="n">−${res.improvement.toFixed(0)}<small>%</small></div><div class="t">残差网络 gθ 使轴温 RMSE 下降</div></div>
+        <div class="hs"><div class="n">${M.failure.bogie_records}<small>条</small></div><div class="t">转向架部件故障样本（总台账 ${M.failure.total_records} 条）</div></div>
+      </div>
+    </div>
+    <div class="hero-side">
+      <div class="side-box">
+        <h4>这套小程序回答两个问题</h4>
+        <p><b style="color:#e9f2ff">Q1</b> 还有几站会越限？——轴温残差跨站预测 + 分级预警，提前给出处置动作。<br/><br/>
+           <b style="color:#e9f2ff">Q2</b> 还能跑多少公里？——灰盒世界模型推演剩余安全里程区间，并评估限速增益。</p>
+      </div>
+      <div class="side-box">
+        <h4>与 PPT 两个创新突破的对应</h4>
+        <p>创新突破 1：TFT 多步时序预测（提前 2–3 站预警）<br/>
+           创新突破 2：灰盒世界模型（剩余里程区间 + 限速干预）<br/>
+           <span class="dim">本原型把两个突破做成可交互、可复算的页面。</span></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="bt-grid fade-in">
+    <article class="card bt">
+      <div class="no">01</div>
+      <span class="pill cyan">创新突破 1</span>
+      <h3>轴温跨站预测与分级预警</h3>
+      <p class="lead">针对“轴温报警滞后、故障只能到站才知道”的行业痛点：用物理基线 + 残差网络去工况，
+         TFT 多步外推未来 1–3 站轴温轨迹与上下界，提前 2–3 站触发分级处置。</p>
+      <div class="formula">T̂(k+1..k+3) = ΔT_base(v,m,T_amb) + gθ(x) + TFT(r_k) ± q·σ</div>
+      <div class="nums">
+        <div><b>${tft.lead_km.toFixed(0)}<small style="font-size:11px"> km</small></b><span>平均提前量</span></div>
+        <div><b>${tft.coverage.toFixed(0)}%</b><span>区间覆盖率</span></div>
+        <div><b>${tft.false_alarm.toFixed(1)}%</b><span>严格误报率</span></div>
+      </div>
+      <div class="go"><button class="btn primary" data-go="temp">进入轴温预测</button><span class="dim" style="font-size:11.5px">含 18 列实车回放与全量回测</span></div>
+    </article>
+    <article class="card bt">
+      <div class="no">02</div>
+      <span class="pill cyan">创新突破 2</span>
+      <h3>灰盒世界模型 · 剩余安全里程推演</h3>
+      <p class="lead">把动力学推演与残差退化网络叠加：z<sub>t+1</sub> = f<sub>mech</sub>(z<sub>t</sub>) + gθ(z<sub>t</sub>, c)，
+         输出剩余安全里程区间，并在“限速换里程”上做出可解释的定量增益。</p>
+      <div class="formula">z<sub>t+1</sub> = f<sub>mech</sub>(z<sub>t</sub>) + gθ(z<sub>t</sub>, c)　→　RUL = ∫<sub>H</sub><sup>1</sup> dH / h(H,v,m)</div>
+      <div class="nums">
+        <div><b>${ben.under.toFixed(1)}%</b><span>收益低估（关闭残差）</span></div>
+        <div><b>3.1<small style="font-size:11px">万</small></b><span>单次中断直接损失</span></div>
+        <div><b>2–3<small style="font-size:11px">站</small></b><span>提前预警目标</span></div>
+      </div>
+      <div class="go"><button class="btn primary" data-go="rul">进入里程推演</button><span class="dim" style="font-size:11.5px">含 4 个预设场景与蒙特卡洛</span></div>
+    </article>
+  </section>
+
+  <section class="card fade-in" style="margin-bottom:18px">
+    <h3>从数据到处置的闭环 <span class="tag">PIPELINE</span></h3>
+    <p class="sub">两个突破共用一条数据链：现场感知 → 边缘初筛 → 双模型推演 → 分级处置</p>
+    <div class="pipeline">
+      <span class="step"><b>01</b>轴温 / 振动 / 轨旁多源</span><span class="arr">→</span>
+      <span class="step"><b>02</b>边缘端预处理与合规判定</span><span class="arr">→</span>
+      <span class="step"><b>03</b>物理基线 + 残差网络 gθ 去工况</span><span class="arr">→</span>
+      <span class="step"><b>04</b>TFT 跨站预测 / 世界模型 RUL 推演</span><span class="arr">→</span>
+      <span class="step"><b>05</b>正常 · 关注 · 预警 · 限速 · 扣停</span>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="v">28<small>条</small></div><div class="l">运用限度规则入库</div><div class="s">来源：动车组运用限度(3).xls（2025 版）</div></div>
+      <div class="kpi"><div class="v">3886<small>条</small></div><div class="l">三年故障台账</div><div class="s">其中转向架部件故障 102 条</div></div>
+      <div class="kpi"><div class="v">18<small>列</small></div><div class="l">演示车队（30 站全序列）</div><div class="s">覆盖健康/老化/轴温/虚接/多边形</div></div>
+      <div class="kpi"><div class="v">4<small>个</small></div><div class="l">公开数据集接入口径</div><div class="s">XJTU-SY · CWRU · NASA IMS · PRONOSTIA</div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h3>数据来源与边界 <span class="tag">PROVENANCE</span></h3>
+    <div class="prov" style="margin-top:8px">
+      <div><i>01</i><span><b>真实数据（直接引用）：</b>动车组运用限度(3).xls 的 28 条限度原文；PPT/PDF 中 3886 条故障台账与 102 条转向架部件故障分布；创新突破指标（提前 2–3 站、−60% 人工复核、16% 低估）。</span></div>
+      <div><i>02</i><span><b>公开数据（口径与先验）：</b>XJTU-SY 全寿命轴承、CWRU 轴承故障、NASA IMS、PRONOSTIA——用于退化律形状、包络谱特征频率与 RUL 评价口径。</span></div>
+      <div><i>03</i><span><b>演示数据（物理模型生成）：</b>18 列车的逐站轴温/工况序列与 30 站线路里程，由与算法同式的物理模型生成，用于演示；更换实测 csv 即可切换。</span></div>
+    </div>
+    <div class="notice" style="margin-top:12px"><b>提示</b><span>${M.meta.warning}</span></div>
+  </section>`;
+};
+
+/* ---------------- 轴温 ---------------- */
+UI.temp = () => {
+  const trains = M.trains;
+  const cur = APP.tempTrain || trains.find(t => t.kind === "hot") || trains[0];
+  return `
+  <div class="tgrid fade-in">
+    <aside class="side-left" style="display:flex;flex-direction:column;gap:14px">
+      <div class="card" style="padding:15px 16px">
+        <h3>① 车列与数据 <span class="tag">INPUT</span></h3>
+        <p class="sub">选择演示车列，拖动时间轴逐站回放</p>
+        <label class="f">演示车列（${trains.length} 列）</label>
+        <select id="trainSel">
+          ${trains.map(t => `<option value="${t.id}" ${t.id === cur.id ? "selected" : ""}>${t.id} · ${kindName(t.kind)} · ${t.rows.length} 站</option>`).join("")}
+        </select>
+        <label class="f">回放位置：<span id="stationLabel" style="color:var(--cyan)"></span></label>
+        <input type="range" id="stationRange" min="8" max="${cur.rows.length - 1}" value="${cur.rows.length - 1}" />
+        <div class="rangeline"><span>第 9 站</span><span>${cur.rows[cur.rows.length - 1].name}</span></div>
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <button class="btn sm" id="replayBtn" style="flex:1">▶ 逐站回放</button>
+          <button class="btn sm ghost" id="latestBtn">最新站</button>
+        </div>
+        <div class="hr"></div>
+        <label class="f">预警提前量（预测站数）</label>
+        <select id="kAheadSel">
+          <option value="2">提前 2 站</option>
+          <option value="3" selected>提前 3 站</option>
+        </select>
+        <div class="hr"></div>
+        <div class="switch on" id="residSwitch"><span class="lab">残差网络 gθ 去工况</span><span class="track"></span></div>
+        <p class="dim" style="font-size:11px;margin:8px 0 0">关闭后仅用物理基线 ΔT_base，可观察残差项对预警时刻的影响。</p>
+      </div>
+      <div class="card" style="padding:15px 16px">
+        <h3>线路与预测区间</h3>
+        <div id="routeMap" class="linewrap"></div>
+        <div class="legend">
+          <span><i style="background:#3f8fe0"></i>已通过</span>
+          <span><i style="background:#8bf3ff"></i>当前站</span>
+          <span><i style="background:rgba(56,225,255,.45);height:9px;border-radius:2px"></i>TFT 预测区间</span>
+        </div>
+      </div>
+    </aside>
+
+    <section style="display:flex;flex-direction:column;gap:14px;min-width:0">
+      <div class="card">
+        <h3>轴温残差跨站预测 <span class="tag">TFT · MULTI-STEP</span></h3>
+        <p class="sub">实线为实测温升 ΔT，虚线为物理基线期望；紫色为 TFT 预测中位线与 90% 区间（单位 K，相对环境温度）</p>
+        <div class="chartbox"><canvas id="tempChart"></canvas><div class="tip" id="tempTip"></div></div>
+        <div class="legend">
+          <span><i style="background:#38e1ff"></i>实测 ΔT</span>
+          <span><i style="background:rgba(120,180,255,.6)"></i>物理基线 + gθ</span>
+          <span><i style="background:#9f8bff"></i>TFT 预测</span>
+          <span><i style="background:rgba(159,139,255,.35);height:9px"></i>90% 预测区间</span>
+          <span><i style="background:#ff4d6a"></i>报警线 40K</span>
+        </div>
+      </div>
+      <div class="card">
+        <h3>回测指标（18 列 × 全程，留一车验证） <span class="tag">BACKTEST</span></h3>
+        <div class="kpis" style="grid-template-columns:repeat(4,1fr);margin-top:8px">
+          <div class="kpi"><div class="v">${M.calibrations.tft.coverage.toFixed(1)}<small>%</small></div><div class="l">90% 区间实测覆盖率</div><div class="s">目标 ≥90%，全量 ${M.calibrations.tft.holdout} 个预测点</div></div>
+          <div class="kpi"><div class="v">${M.calibrations.tft.false_alarm.toFixed(1)}<small>%</small></div><div class="l">严格误报率</div><div class="s">上下界均越限而真值未越限</div></div>
+          <div class="kpi"><div class="v">${M.calibrations.tft.lead_km.toFixed(0)}<small>km</small></div><div class="l">平均提前量</div><div class="s">相对“越限才报警”的传统阈值</div></div>
+          <div class="kpi"><div class="v">3<small>站</small></div><div class="l">预测视界</div><div class="s">可切换 2 站 / 3 站</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>全车队风险速览 <span class="tag">FLEET</span></h3>
+        <p class="sub">当前站预测未来 3 站最高温升与风险等级（点击行可切换车列）</p>
+        <div style="max-height:250px;overflow:auto">
+        <table class="tbl" id="fleetTbl">
+          <thead><tr><th>车列</th><th>形态</th><th>当前 ΔT</th><th>当前 T</th><th>3 站上界</th><th>提前量</th><th>等级</th></tr></thead>
+          <tbody>${trains.map(t => {
+            const r = tempRisk(t.rows, 3);
+            const cls = ["ok", "ok", "warn", "bad", "bad"][r.level] || "ok";
+            return `<tr data-train="${t.id}" style="cursor:pointer">
+              <td class="name"><b>${t.id}</b></td><td class="name">${kindPill(t.kind)}</td>
+              <td>${r.nowDT.toFixed(1)} K</td><td>${r.nowT.toFixed(1)} ℃</td>
+              <td>${Math.max(...r.fc.out.map(f => f.hi)).toFixed(1)} K</td>
+              <td>${r.leadStations ? r.leadStations + " 站" : "—"}</td>
+              <td><span class="pill ${cls}" style="font-size:10.5px">${r.tag}</span></td></tr>`;
+          }).join("")}</tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <aside class="side-right" style="display:flex;flex-direction:column;gap:14px">
+      <div class="card" style="padding:16px">
+        <h3>分级预警 <span class="tag" id="lvlTag">LEVEL</span></h3>
+        <div class="alarm" id="alarmRow">
+          <div class="l1"><div class="lv">L1</div><div class="nm">正常</div></div>
+          <div class="l2"><div class="lv">L2</div><div class="nm">关注</div></div>
+          <div class="l3"><div class="lv">L3</div><div class="nm">预警</div></div>
+          <div class="l4"><div class="lv">L4</div><div class="nm">限速</div></div>
+          <div class="l5"><div class="lv">L5</div><div class="nm">扣停</div></div>
+        </div>
+        <div style="margin-top:10px">
+          <div class="bignum" id="lvlNow">—</div>
+          <div class="dim" style="font-size:11.5px" id="lvlSub"></div>
+        </div>
+        <div class="hr"></div>
+        <div id="riskBody"></div>
+      </div>
+      <div class="card" style="padding:16px">
+        <h3>未来 3 站预测 <span class="tag">FORECAST</span></h3>
+        <table class="tbl" id="fcTable">
+          <thead><tr><th>站</th><th>预测 ΔT</th><th>90% 区间</th></tr></thead><tbody></tbody>
+        </table>
+        <div class="hr"></div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--mid)">
+          <span>越限概率 P(ΔT≥40K)</span><b id="probAlarm" class="mono" style="color:var(--amber)">—</b>
+        </div>
+        <div class="scorebar" style="margin-top:8px"><i id="probBar" style="width:0%"></i></div>
+      </div>
+      <div class="card" style="padding:16px">
+        <h3>处置建议 <span class="tag">ACTION</span></h3>
+        <div id="actionBody" style="font-size:12.3px;color:var(--mid)"></div>
+      </div>
+    </aside>
+  </div>`;
+};
+
+/* ---------------- 剩余里程 ---------------- */
+UI.rul = () => {
+  return `
+  <div class="rgrid fade-in">
+    <aside class="side-left" style="display:flex;flex-direction:column;gap:14px">
+      <div class="card" style="padding:15px 16px">
+        <h3>① 场景与状态 <span class="tag">INPUT</span></h3>
+        <p class="sub">选一个现场形态，或直接调参</p>
+        <label class="f">预设场景</label>
+        <select id="presetSel">
+          ${PRESETS.map((p, i) => `<option value="${i}" ${i === 0 ? "selected" : ""}>${p.name}</option>`).join("")}
+        </select>
+        <p class="dim" id="presetDesc" style="font-size:11px;margin:6px 0 0">${PRESETS[0].desc}</p>
+        <div class="hr"></div>
+        <label class="f">当前速度 v <b id="vVal" class="mono" style="color:var(--cyan)"></b></label>
+        <input type="range" id="vRange" min="120" max="350" step="5" value="300" />
+        <label class="f">轴重 m <b id="mVal" class="mono" style="color:var(--cyan)"></b></label>
+        <input type="range" id="mRange" min="11" max="19" step="0.1" value="14.5" />
+        <label class="f">环境温度 T_amb <b id="tVal" class="mono" style="color:var(--cyan)"></b></label>
+        <input type="range" id="tRange" min="0" max="40" step="1" value="22" />
+        <label class="f">粉尘/盐雾 dust <b id="dVal" class="mono" style="color:var(--cyan)"></b></label>
+        <input type="range" id="dRange" min="0" max="1" step="0.05" value="0.35" />
+        <div class="hr"></div>
+        <label class="f">目标限速</label>
+        <select id="vLimSel">
+          <option value="250" selected>250 km/h</option>
+          <option value="200">200 km/h</option>
+          <option value="160">160 km/h</option>
+        </select>
+        <div class="hr"></div>
+        <div class="switch on" id="greySwitch"><span class="lab">残差动力学网络 gθ</span><span class="track"></span></div>
+        <p class="dim" style="font-size:11px;margin:8px 0 0">关闭即“仅物理基线”，用于复现 PPT 中 16% 的降速收益低估。</p>
+      </div>
+      <div class="card" style="padding:15px 16px">
+        <h3>健康指数来源 <span class="tag">RULES</span></h3>
+        <p class="sub">由 28 条运用限度中的 7 个可观测项加权（最差项×平均）</p>
+        <div id="healthItems"></div>
+      </div>
+    </aside>
+
+    <section style="display:flex;flex-direction:column;gap:14px;min-width:0">
+      <div class="card">
+        <h3>健康度演化扇面 <span class="tag">MONTE CARLO × 1400</span></h3>
+        <p class="sub">灰盒世界模型向前推演：每条轨迹到 H→1（到限）即为一次剩余里程抽样</p>
+        <div class="chartbox"><canvas id="fanChart"></canvas><div class="tip" id="fanTip"></div></div>
+        <div class="legend">
+          <span><i style="background:#38e1ff"></i>中位演化</span>
+          <span><i style="background:rgba(56,225,255,.35)"></i>抽样轨迹</span>
+          <span><i style="background:#ffc447"></i>下一站距离</span>
+          <span><i style="background:#9f8bff;height:9px;border-radius:50%"></i>P50 剩余里程</span>
+        </div>
+      </div>
+      <div class="card">
+        <h3>降速收益对比：残差网络到底值多少 <span class="tag">≈16%</span></h3>
+        <p class="sub" id="benSub"></p>
+        <div class="bars" id="benBars"></div>
+        <div class="hr"></div>
+        <div class="chartbox"><canvas id="speedChart"></canvas></div>
+        <div class="legend"><span><i style="background:#38e1ff"></i>灰盒世界模型</span><span><i style="background:#6d82a6"></i>仅物理基线</span></div>
+      </div>
+    </section>
+
+    <aside class="side-right" style="display:flex;flex-direction:column;gap:14px">
+      <div class="card" style="padding:16px">
+        <h3>剩余安全里程区间 <span class="tag">RUL</span></h3>
+        <div class="dim" style="font-size:11.5px;margin-bottom:8px" id="rulState"></div>
+        <div class="range3">
+          <div><b id="rulP5" style="color:var(--amber)">—</b><span>P5 保守</span></div>
+          <div><b id="rulP50" style="color:var(--cyan)">—</b><span>P50 中位</span></div>
+          <div><b id="rulP90" style="color:var(--green)">—</b><span>P90 乐观</span></div>
+        </div>
+        <div class="hr"></div>
+        <div class="kv"><span>健康指数 H（0→1 到限）</span><b id="hVal">—</b></div>
+        <div class="kv"><span>下一站距离</span><b id="needVal">—</b></div>
+        <div class="kv"><span>P90 覆盖下一站</span><b id="reachVal">—</b></div>
+        <div class="kv"><span>折算可用天数</span><b id="daysVal">—</b></div>
+        <div class="hr"></div>
+        <div class="pill" id="recPill">—</div>
+        <p class="dim" style="font-size:11.5px;margin:8px 0 0" id="recText"></p>
+      </div>
+      <div class="card" style="padding:16px">
+        <h3>限速决策 <span class="tag">INTERVENTION</span></h3>
+        <div id="planBody"></div>
+      </div>
+      <div class="card" style="padding:16px">
+        <h3>三行结论 <span class="tag">TAKEAWAY</span></h3>
+        <div id="takeBody" style="font-size:12.2px;color:var(--mid);line-height:1.75"></div>
+      </div>
+    </aside>
+  </div>`;
+};
+
+/* ---------------- 数据底座 ---------------- */
+UI.data = () => {
+  const L = M.limits;
+  const groups = [...new Set(L.map(x => x.group))];
+  const f = M.failure;
+  return `
+  <div class="dgrid fade-in" style="align-items:start">
+    <section class="card">
+      <h3>动车组运用限度（2025 版 · ${L.length} 条） <span class="tag">RULES</span></h3>
+      <p class="sub">来源：动车组运用限度(3).xls → 已结构化为可计算规则；右侧为故障分布</p>
+      <div class="limits-table">
+        <table>
+          <thead><tr><th>#</th><th>项目</th><th>限度标准（原文）</th><th>适用</th></tr></thead>
+          <tbody>
+          ${groups.map(g => `<tr><td colspan="4" class="grp">${g}</td></tr>` + L.filter(x => x.group === g).map(x => `
+            <tr><td class="no">${String(x.no).padStart(2, "0")}</td><td class="item">${x.item}</td>
+            <td class="txt">${x.text}</td><td class="txt" style="width:145px">${x.apply}</td></tr>`).join("")).join("")}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>故障分布（102 条转向架部件故障） <span class="tag">FLEET DATA</span></h3>
+      <p class="sub">${f.source}</p>
+      <div class="donutwrap">
+        <canvas id="donutChart" style="max-width:180px"></canvas>
+        <div class="dlist">
+          ${f.parts.map(p => `<div class="row"><span class="sw" style="background:${({ cyan: "#38e1ff", blue: "#4c8bff", amber: "#ffc447", orange: "#ff8a3d", slate: "#5d7395" })[p.color]}"></span>
+            <span class="nm">${p.name}</span><span class="vl">${p.n} 次 · ${p.pct.toFixed(2)}%</span></div>`).join("")}
+        </div>
+      </div>
+      <p class="dim" style="font-size:11.5px;margin:10px 0 0">${f.note}</p>
+      <div class="hr"></div>
+      <div class="kpis" style="grid-template-columns:1fr 1fr">
+        <div class="kpi"><div class="v">${f.total_records}</div><div class="l">三年故障台账总条数</div></div>
+        <div class="kpi"><div class="v">${f.bogie_records}</div><div class="l">转向架部件故障</div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>公开数据集与诊断口径 <span class="tag">OPEN DATA</span></h3>
+      <p class="sub">用于退化律形状、特征频率与 RUL 评价口径；演示曲线可替换为实测 csv</p>
+      <div class="src">
+        ${M.public.datasets.map(d => `<div class="it"><h5>${d.name}</h5>
+          <p>${d.desc}</p><p style="margin-top:4px"><b style="color:#9db2d4">用途：</b>${d.use}</p>
+          <p class="url">${d.url}</p></div>`).join("")}
+      </div>
+      <div class="hr"></div>
+      <h3 style="font-size:13.5px">6205 轴承特征频率（页面实时计算） <span class="tag">GEOMETRY</span></h3>
+      <div class="bearing" id="bearingBox"></div>
+    </section>
+
+    <section class="card">
+      <h3>公开退化曲线（代表样本） <span class="tag">DEGRADATION</span></h3>
+      <p class="sub">${M.public_curve.note}</p>
+      <div class="chartbox"><canvas id="pubChart"></canvas></div>
+      <div class="legend"><span><i style="background:#38e1ff"></i>健康指数 H</span><span><i style="background:#ffc447"></i>振动 RMS（归一化）</span></div>
+    </section>
+
+    <section class="card">
+      <h3>28 条限度如何接入模型 <span class="tag">RULE → MODEL</span></h3>
+      <p class="sub">左边是规则原文，这里说明它怎么变成模型可用的数字</p>
+      <div class="prov" style="margin-top:2px">
+        <div><i>01</i><span><b>结构化：</b>每条限度拆成「项目 / 适用车型 / 阈值 / 越限处置」四元组，形成可计算规则库。</span></div>
+        <div><i>02</i><span><b>归一化：</b>实测值与阈值相除得占比 <span class="mono">rᵢ</span>，rᵢ≥1 即到限；多值项取最严者。</span></div>
+        <div><i>03</i><span><b>聚合：</b><span class="mono">H = √(max rᵢ × mean rᵢ)</span>，单项封顶 1.15，避免一项越限就把 H 直接拉满。</span></div>
+        <div><i>04</i><span><b>进动力学：</b>H 进入退化状态方程 <span class="mono">dh/ds = k₀(1+Ts·H^-0.9)(v/300)^2.35…</span>，剩余里程即 <span class="mono">∫_H^1 dH/h(H)</span>。</span></div>
+      </div>
+      <div class="hr"></div>
+      <div class="kpis" style="grid-template-columns:1fr 1fr">
+        <div class="kpi"><div class="v">7<small>项</small></div><div class="l">当前接入健康指数的可观测项</div></div>
+        <div class="kpi"><div class="v">28<small>条</small></div><div class="l">规则库总量（可继续扩展）</div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>口径与可复现 <span class="tag">REPRODUCE</span></h3>
+      <div class="prov" style="margin-top:6px">
+        <div><i>01</i><span><b>运行：</b>直接双击 <span class="mono">index.html</span>，无需安装、无需联网；所有模型在浏览器内实时计算。</span></div>
+        <div><i>02</i><span><b>复算：</b><span class="mono">python tools/gen_data.py</span> 重新生成 <span class="mono">src/data/model.json</span>（含全部标定结果），<span class="mono">node tools/build.mjs</span> 重新打包。</span></div>
+        <div><i>03</i><span><b>标定：</b>残差网络岭回归 RMSE ${M.calibrations.residual.rmse_base}→${M.calibrations.residual.rmse_grey} K（−${M.calibrations.residual.improvement}%）；16% 由 ns=${P.DEG.ns} 与 ns_mech=${P.DEG.ns_mech} 的对比解析得到。</span></div>
+      </div>
+      <div class="notice" style="margin-top:12px"><b>边界</b><span>${M.meta.warning}</span></div>
+    </section>
+  </div>`;
+};
+
+
+
+
+
+
+
+
+
+/* ================= 模块边界 ================= */
+
+/* ============================================================
+ * 应用：路由 / 状态 / 交互
+ * ============================================================ */
+const APP = {
+  page: "home",
+  tempTrain: null, tempStation: null, kAhead: 3, resid: true, replay: null,
+  preset: 0, v: 300, load: 14.5, tamb: 22, dust: 0.35, vLim: 250, grey: true,
+  fleetCal: 92,
+};
+
+const q1 = (s, r = document) => r.querySelector(s);
+const qAll = (s, r = document) => [...r.querySelectorAll(s)];
+const $ = (s, r = document) => [...r.querySelectorAll(s)];
+const DAILY_KM = 650; // 折算：年 24 万 km ≈ 658 km/天
+
+/* ---------------- 通用 ---------------- */
+function stationRows(t, idx) {
+  return t.rows.slice(0, idx + 1);
+}
+
+/* ---------------- 01 轴温渲染 ---------------- */
+function renderTemp() {
+  const trains = M.trains;
+  const t = APP.tempTrain || trains.find(x => x.kind === "hot") || trains[0];
+  APP.tempTrain = t;
+  if (APP.tempStation == null) APP.tempStation = t.rows.length - 1;
+  const idx = clamp(APP.tempStation, 8, t.rows.length - 1);
+  APP.tempStation = idx;
+  const rows = stationRows(t, idx);
+  const room = t.rows[t.rows.length - 1];
+  const risk = tempRisk(rows, APP.kAhead);
+  const last = rows[rows.length - 1];
+
+  // 线路图
+  CH.routeMap("#routeMap", {
+    stations: M.line.stations, idx: last.station, trainId: t.id,
+    ahead: APP.kAhead,
+  });
+
+  // 主图
+  const fc = risk.fc;
+  CH.tempChart(q1("#tempChart"), {
+    rows: rows.map(r => ({ ...r, base: expectDT(r, APP.resid) })),
+    forecast: fc.out,
+  });
+  // 未来站的站名：沿线路向后取
+  const futName = k => {
+    const s = M.line.stations[Math.min(M.line.stations.length - 1, last.station + k)];
+    return s ? s.name : "线路终点";
+  };
+
+  // 预警灯
+  qAll("#alarmRow div").forEach((el, i) => el.classList.toggle("on", i + 1 === risk.level));
+  const lvlName = ["正常", "关注", "预警", "限速", "扣停"][risk.level - 1] || "正常";
+  q1("#lvlNow").textContent = `L${risk.level} · ${lvlName}`;
+  q1("#lvlNow").style.color = ({ 1: "var(--green)", 2: "var(--amber)", 3: "var(--orange)", 4: "var(--red)", 5: "#ff2d55" })[risk.level];
+  q1("#lvlTag").textContent = risk.tag;
+  q1("#lvlSub").textContent = `${t.id} · ${last.name} · ${last.km.toFixed(1)} km 处 · ΔT=${last.dT.toFixed(1)}K / T=${last.T.toFixed(1)}℃`;
+
+  // 风险详情
+  const slopeTxt = risk.slope >= 0 ? "↑" : "↓";
+  q1("#riskBody").innerHTML = `
+    <div class="kv"><span>当前温升 ΔT / 温度 T</span><b>${last.dT.toFixed(1)} K / ${last.T.toFixed(1)} ℃</b></div>
+    <div class="kv"><span>残差斜率（TFT 趋势项）</span><b>${slopeTxt} ${risk.slope.toFixed(2)} K/站</b></div>
+    <div class="kv"><span>未来 ${APP.kAhead} 站最高上界</span><b>${Math.max(...fc.out.map(f => f.hi)).toFixed(1)} K（${risk.futureMax.toFixed(1)} ℃）</b></div>
+    <div class="kv"><span>提前量 vs 传统阈值</span><b>${risk.leadStations ? risk.leadStations + " 站" : "—"}</b></div>
+    <div class="reasons">${risk.reasons.map(r => `<div class="reason"><b>${r[0]}</b><span>${r[1]}</span></div>`).join("")}</div>`;
+
+  // 预测表
+  const tb = q1("#fcTable tbody");
+  tb.innerHTML = fc.out.map((f, i) => {
+    const nm = futName(f.k);
+    const hit = f.hi >= ALARM_REL;
+    return `<tr><td class="name">${nm} <span class="dim" style="font-size:10.5px">+${f.k} 站</span></td>
+      <td style="color:${hit ? "var(--red)" : "var(--txt)"}">${f.mu.toFixed(1)} K</td>
+      <td class="dim">${f.lo.toFixed(1)} ~ ${f.hi.toFixed(1)}</td></tr>`;
+  }).join("");
+
+  // 越限概率（P90 区间外的极端概率用正态近似）
+  const f3 = fc.out[fc.out.length - 1];
+  const sigma = Math.max(0.2, (f3.hi - f3.lo) / 2 / 1.645);
+  const z = (ALARM_REL - f3.mu) / sigma;
+  const pAlarm = 1 - 0.5 * (1 + erf(z / Math.SQRT2));
+  q1("#probAlarm").textContent = (pAlarm * 100).toFixed(1) + "%";
+  q1("#probBar").style.width = clamp(pAlarm * 100, 0, 100).toFixed(1) + "%";
+
+  // 处置建议
+  q1("#actionBody").innerHTML = `
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+      <span class="pill ${({ 1: "ok", 2: "warn", 3: "warn", 4: "bad", 5: "bad" })[risk.level]}"><span class="dot2"></span>${risk.tag}</span>
+      ${risk.sensorSuspect ? '<span class="pill cyan">疑似传感器虚接</span>' : ""}
+    </div>
+    <div style="color:var(--txt);font-weight:600;margin-bottom:6px">${risk.action}</div>
+    <div class="dim" style="font-size:11.5px">对应规则：轴温 ≥${ALARM_ABS}℃ 或 相对环温 +${ALARM_REL}K 报警；
+      同轴温差与温升速率用于早期发现（《动车组运用限度》与主机厂规程口径）。</div>`;
+
+  // 回放控件
+  q1("#stationRange").value = idx;
+  q1("#stationRange").max = t.rows.length - 1;
+  q1("#stationLabel").textContent = `${last.name}（第 ${idx + 1}/${t.rows.length} 站）`;
+  q1("#trainSel").value = t.id;
+  q1("#kAheadSel").value = String(APP.kAhead);
+  q1("#residSwitch").classList.toggle("on", APP.resid);
+}
+
+/* ---------------- 02 剩余里程渲染 ---------------- */
+function renderRul() {
+  const preset = PRESETS[APP.preset];
+  // 轴温残差项：按预设映射到轴温残差（K）；轴温异常/限值边缘场景取实车预测上界
+  // 所选场景对应的参考实车：轴温项由它的 TFT 预测上界给出，保持与模块 ① 一致
+  const refMap = { healthy: "CR403", polygon: "CR407", bearing: "CR402", urgent: "CR402" };
+  const refTrain = M.trains.find(t => t.id === refMap[preset.id]) || M.trains[0];
+  const refRisk = tempRisk(refTrain.rows, 3);
+  const dTFuture = clamp(refRisk.fc.out[2].hi, 8, 44);
+  const obs = { ...preset.obs, dTFuture };
+  const hl = healthFromObs(obs, refTrain.rows);
+  const H0 = hl.H;
+  const st = { v: APP.v, load: APP.load, tamb: APP.tamb, dust: APP.dust };
+  const needKm = 22; // 下一站距离（km），演示值
+  const wm = runWorldModel(H0, st, { N: APP.grey ? 1400 : 900 });
+  const ben = benefitCompare(H0, st, APP.vLim);
+  const plan = speedPlan(H0, st, needKm, { margin: 0.6 });
+  const sweep = speedSweep(H0, st);
+
+  // 扇面
+  CH.fanChart(q1("#fanChart"), {
+    paths: wm.paths, medianPath: wm.medianPath, H0, needKm, p50km: wm.p50,
+  });
+
+  // 区间数值
+  const nearLimit = wm.p50 < 1000;
+  const kLabel = v => nearLimit ? "≤0.5" : (v / 1000).toFixed(1);
+  q1("#rulP5").textContent = kLabel(wm.p5) + "k";
+  q1("#rulP50").textContent = kLabel(wm.p50) + "k";
+  q1("#rulP90").textContent = kLabel(wm.p90) + "k";
+  q1("#hVal").textContent = H0.toFixed(3);
+  q1("#needVal").textContent = needKm.toFixed(0) + " km";
+  const reach = wm.p90 / (needKm * 1.6);
+  q1("#reachVal").innerHTML = `<span style="color:${wm.p90 >= needKm ? "var(--green)" : "var(--red)"}">${wm.p90 >= needKm ? "是" : "否"}</span>（P90 ${(wm.p90 / 1000).toFixed(1)}k km）`;
+  q1("#daysVal").textContent = nearLimit ? "≤1 天" : (wm.p50 / DAILY_KM).toFixed(0) + " 天";
+  q1("#rulState").textContent = `${preset.name.split("·")[0].trim()} · ${APP.v} km/h · ${APP.load.toFixed(1)}t 轴重 · 环温 ${APP.tamb}℃`;
+  // 建议
+  let rec, recCls, recTxt;
+  if (H0 >= 0.97) { rec = "就近扣停·立即检修"; recCls = "bad"; recTxt = "健康指数已到限（H≈1），剩余里程不足一个站间；限速已无增益，必须就近扣停并安排旋修/换件。"; }
+  else if (H0 >= 0.88) { rec = "限速护送·就近入库"; recCls = "bad"; recTxt = "健康指数临近到限（H≥0.88），规则项已接近或触及限值；按限速方案运行至最近具备检修能力的车站入库，避免中途失效。"; }
+  else if (wm.p90 >= needKm * 2.4) { rec = "按图运行"; recCls = "ok"; recTxt = "P90 剩余里程可覆盖下一检修窗口，维持当前速度。"; }
+  else if (wm.p90 >= needKm * 1.3) { rec = "监护运行"; recCls = "warn"; recTxt = "剩余里程窗口收窄，加密轴温/振动采样，优先安排下一站复核。"; }
+  else if (wm.p90 >= needKm) { rec = "限速护送"; recCls = "warn"; recTxt = "P90 仅能勉强覆盖下一站，建议按限速方案运行并预约就近入库。"; }
+  else { rec = "就近扣停"; recCls = "bad"; recTxt = "P90 无法覆盖下一站，建议就近站扣停检查，避免热切轴风险。"; }
+  const recPill = q1("#recPill");
+  recPill.className = `pill ${recCls}`;
+  recPill.innerHTML = `<span class="dot2"></span>${rec}`;
+  q1("#recText").textContent = recTxt;
+
+  // 健康项（只展示劣化 >25% 的项，避免信息过载）
+  const showItems = hl.items.filter(it => it.ratio > 0.25).sort((a, b) => b.ratio - a.ratio);
+  q1("#healthItems").innerHTML = (showItems.length ? showItems : hl.items.slice(0, 3)).map(it => {
+    const r = clamp(it.fill, 0, 1);
+    const color = it.ratio >= 1 ? "var(--red)" : it.ratio >= 0.85 ? "var(--amber)" : "var(--green)";
+    return `<div style="margin-bottom:7px">
+      <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--mid)">
+        <span>${it.name}</span><b class="mono" style="color:${color}">${it.val}${it.unit}</b></div>
+      <div class="scorebar" style="height:4px;margin:3px 0 0"><i style="width:${(r * 100).toFixed(0)}%;background:${color}"></i></div>
+    </div>`;
+  }).join("");
+
+  // 限速决策
+  const pick = plan.pick;
+  const recommend = (H0 >= 0.97 || plan.stop) ? "就近扣停" : (pick && pick.v < APP.v ? pick.v + " km/h" : "维持 " + APP.v + " km/h");
+  q1("#planBody").innerHTML = `
+    <div class="kv"><span>当前速度</span><b>${APP.v} km/h</b></div>
+    <div class="kv"><span>建议限速</span><b style="color:${H0 >= 0.97 || plan.stop || (pick && pick.v < APP.v) ? "var(--amber)" : "var(--green)"}">${recommend}</b></div>
+    <div class="kv"><span>限速后 P50 / P90</span><b>${pick ? (pick.p50 / 1000).toFixed(1) : "—"}k / ${pick ? (pick.p90 / 1000).toFixed(1) : "—"}k km</b></div>
+    <div class="kv"><span>覆盖下一站（需 ${(needKm * 1.6).toFixed(0)}km）</span><b style="color:${H0 >= 0.97 ? "var(--red)" : (pick && pick.ok ? "var(--green)" : "var(--red)")}">${H0 >= 0.97 ? "不满足（已到限）" : (pick && pick.ok ? "满足" : "不满足")}</b></div>
+    <div class="hr"></div>
+    <div class="tagrow">${plan.rows.filter(r => r.v <= APP.v).map(r => `<span class="pill ${r.v === APP.v ? "cyan" : (r.ok ? "ok" : "bad")}">${r.v === APP.v ? "当前 " : ""}${r.v} ${r.ok ? "✓" : "✗"}</span>`).join("")}</div>
+    <p class="dim" style="font-size:11px;margin:8px 0 0">策略：在“P90 剩余里程 ≥ 下一站需求 ×1.6”约束下取最高允许速度；均不满足则就近扣停。</p>`;
+
+  // 降速收益对比
+  const gapPct = ben.gap * 100;
+  if (H0 >= 0.97 || ben.bTrue <= 0) {
+    q1("#benSub").innerHTML = `健康指数已达 <b class="mono" style="color:var(--red)">H=${H0.toFixed(2)}</b>：
+      此时任何限速都无法换来可用的剩余里程，<b style="color:var(--red)">限速收益为 0</b>，出口只能是"就近扣停 + 旋修/换件"。`;
+    q1("#benBars").innerHTML = `<div class="notice"><b>边界</b><span>剩余里程已收敛到 1 个站间以内，模型不再给出限速增益；这正是分级处置里 L5（扣停）的判定条件。</span></div>`;
+    const sc = q1("#speedChart");
+    if (sc) { sc.parentElement.style.display = "none"; if (sc.parentElement.nextElementSibling) sc.parentElement.nextElementSibling.style.display = "none"; }
+  } else {
+    const sc = q1("#speedChart");
+    if (sc) { sc.parentElement.style.display = ""; if (sc.parentElement.nextElementSibling) sc.parentElement.nextElementSibling.style.display = ""; }
+    q1("#benSub").innerHTML = `目标限速 <b class="mono" style="color:var(--amber)">${APP.vLim} km/h</b>：
+      灰盒模型测算可多跑 <b class="mono" style="color:var(--cyan)">${(ben.bTrue / 1000).toFixed(1)}k km</b>；
+      关闭残差网络只剩 <b class="mono" style="color:#9db2d4">${(ben.bMech / 1000).toFixed(1)}k km</b>，
+      低估 <b class="mono" style="color:var(--red)">${gapPct.toFixed(1)}%</b>（PPT：≈16%）。`;
+    const maxB = Math.max(ben.bTrue, ben.bMech, 1);
+    q1("#benBars").innerHTML = `
+      <div class="bar-row"><div class="top"><span>灰盒世界模型（含残差网络）</span><b>${(ben.bTrue / 1000).toFixed(1)}k km</b></div>
+        <div class="bar-track"><div class="bar-fill cyan" style="width:${(ben.bTrue / maxB * 100).toFixed(1)}%">+${(ben.bTrue / 1000).toFixed(1)}k</div></div></div>
+      <div class="bar-row"><div class="top"><span>仅物理基线（关闭残差网络）</span><b>${(ben.bMech / 1000).toFixed(1)}k km</b></div>
+        <div class="bar-track"><div class="bar-fill grey" style="width:${(ben.bMech / maxB * 100).toFixed(1)}%">+${(ben.bMech / 1000).toFixed(1)}k</div></div></div>`;
+    CH.speedChart(q1("#speedChart"), {
+      g: sweep.g, m: sweep.m, vNow: APP.v, vLim: APP.vLim,
+      pick: sweep.g.reduce((a, b) => Math.abs(b.v - APP.vLim) < Math.abs(a.v - APP.vLim) ? b : a),
+    });
+  }
+
+  // 三行结论
+  q1("#takeBody").innerHTML = `① 健康指数 <b class="mono" style="color:var(--cyan)">${H0.toFixed(3)}</b>，对应规则最高占比 ${(hl.rmax * 100).toFixed(0)}%；
+    剩余安全里程 <b class="mono" style="color:var(--cyan)">${nearLimit ? "≤0.5k" : (wm.p5 / 1000).toFixed(1) + "k"} ~ ${(wm.p90 / 1000).toFixed(1)}k km</b>。<br/>
+    ② ${H0 >= 0.97 || ben.bTrue <= 0
+      ? "已到限，任何限速都无法换来可用里程——此时“限速换里程”不成立，正确动作是扣停检修。"
+      : `若按 ${APP.vLim} km/h 运行，可多跑 ${(ben.bTrue / 1000).toFixed(1)}k km；关闭残差网络会低估 ${gapPct.toFixed(1)}%，对应 PPT“速度干预收益被低估 16%”的结论。`}<br/>
+    ③ 决策出口：<b style="color:var(--txt)">${rec}</b>——${recTxt}`;
+  // 控件回显
+  q1("#vVal").textContent = APP.v + " km/h";
+  q1("#mVal").textContent = APP.load.toFixed(1) + " t";
+  q1("#tVal").textContent = APP.tamb + " ℃";
+  q1("#dVal").textContent = APP.dust.toFixed(2);
+  q1("#vRange").value = APP.v; q1("#mRange").value = APP.load;
+  q1("#tRange").value = APP.tamb; q1("#dRange").value = APP.dust;
+  q1("#vLimSel").value = String(APP.vLim);
+  q1("#presetDesc").textContent = PRESETS[APP.preset].desc;
+  q1("#presetSel").value = String(APP.preset);
+  q1("#greySwitch").classList.toggle("on", APP.grey);
+}
+
+/* ---------------- 03 数据渲染 ---------------- */
+function renderData() {
+  CH.donut(q1("#donutChart"), M.failure.parts);
+  // 6205 特征频率
+  const b = M.public.bearing;
+  const fr = b.rpm / 60, Dp = b.D, d = b.d, a = b.angle * Math.PI / 180;
+  const n = b.n;
+  const bpfo = n / 2 * fr * (1 - d / Dp * Math.cos(a));
+  const bpfi = n / 2 * fr * (1 + d / Dp * Math.cos(a));
+  const bsf = Dp / (2 * d) * fr * (1 - (d / Dp * Math.cos(a)) ** 2);
+  const ftf = fr / 2 * (1 - d / Dp * Math.cos(a));
+  q1("#bearingBox").innerHTML = [
+    ["BPFO 外圈", bpfo], ["BPFI 内圈", bpfi], ["BSF 滚动体", bsf], ["FTF 保持架", ftf],
+  ].map(([k, v]) => `<div><b>${v.toFixed(1)}</b><span>${k} / Hz</span></div>`).join("");
+  // 公开退化曲线
+  const cv = M.public_curve;
+  const H = 200;
+  const { ctx, w, h } = CH.canvas(q1("#pubChart"), H);
+  const pad = { l: 42, r: 42, t: 12, b: 24 };
+  const iw = w - pad.l - pad.r, ih = h - pad.t - pad.b;
+  const nPts = cv.km.length;
+  const X = i => pad.l + iw * i / (nPts - 1);
+  const Y = v => pad.t + ih * (1 - v);
+  ctx.clearRect(0, 0, w, h);
+  for (let i = 0; i <= 4; i++) {
+    const yy = Y(i / 4); ctx.strokeStyle = CH.C.grid;
+    ctx.beginPath(); ctx.moveTo(pad.l, yy); ctx.lineTo(w - pad.r, yy); ctx.stroke();
+    CH.text(ctx, (i * 25) + "%", pad.l - 6, yy, { align: "right", color: CH.C.dim, size: 9.5, mono: true });
+  }
+  ctx.beginPath(); cv.health.forEach((v, i) => i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v)));
+  ctx.strokeStyle = CH.C.cyan; ctx.lineWidth = 2; ctx.stroke();
+  ctx.beginPath(); cv.rms.forEach((v, i) => i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v)));
+  ctx.strokeStyle = CH.C.amber; ctx.lineWidth = 1.6; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
+  [0, 19, 39, 59, 79].forEach(i => {
+    if (i < nPts) CH.text(ctx, cv.km[i].toFixed(0) + "k", X(i), h - 8, { align: "center", color: CH.C.dim, size: 9.5, mono: true });
+  });
+  CH.text(ctx, "H / RMS", pad.l - 4, pad.t, { align: "left", color: CH.C.dim, size: 9.5 });
+}
+
+/* ---------------- 路由 ---------------- */
+function go(page) {
+  if (APP.replay) { clearInterval(APP.replay); APP.replay = null; }
+  APP.page = page;
+  qAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.page === page));
+  const v = q1("#view");
+  v.innerHTML = UI[page] ? UI[page]() : "";
+  v.classList.remove("fade-in");
+  if (page === "temp") { renderTemp(); }
+  if (page === "rul") { renderRul(); }
+  if (page === "data") { requestAnimationFrame(renderData); }
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  history.replaceState(null, "", "#" + page);
+}
+
+/* ---------------- 事件绑定（委托） ---------------- */
+function on(sel, ev, fn) {
+  document.addEventListener(ev, e => {
+    const el = e.target.closest(sel);
+    if (el && document.contains(el)) fn(e, el);
+  });
+}
+function bindGlobal() {
+  on("#tabs button", "click", (e, el) => go(el.dataset.page));
+  on("[data-go]", "click", (e, el) => go(el.dataset.go));
+
+  /* ---- 轴温 ---- */
+  on("#trainSel", "change", (e, el) => {
+    const t = M.trains.find(x => x.id === el.value);
+    if (!t) return;
+    APP.tempTrain = t; APP.tempStation = t.rows.length - 1; renderTemp();
+  });
+  on("#stationRange", "input", (e, el) => {
+    APP.tempStation = +el.value; renderTemp();
+  });
+  on("#latestBtn", "click", () => {
+    const t = APP.tempTrain; APP.tempStation = t.rows.length - 1;
+    if (APP.replay) { clearInterval(APP.replay); APP.replay = null; }
+    renderTemp();
+  });
+  on("#replayBtn", "click", () => {
+    const t = APP.tempTrain;
+    if (APP.replay) { clearInterval(APP.replay); APP.replay = null; return; }
+    APP.tempStation = 8;
+    APP.replay = setInterval(() => {
+      if (!APP.tempTrain) { clearInterval(APP.replay); APP.replay = null; return; }
+      if (APP.tempStation >= APP.tempTrain.rows.length - 1) {
+        clearInterval(APP.replay); APP.replay = null; renderTemp(); return;
+      }
+      APP.tempStation += 1;
+      renderTemp();
+    }, 650);
+  });
+  on("#kAheadSel", "change", (e, el) => { APP.kAhead = +el.value; renderTemp(); });
+  on("#residSwitch", "click", (e, el) => { APP.resid = !APP.resid; el.classList.toggle("on", APP.resid); renderTemp(); });
+  on("#fleetTbl tbody tr", "click", (e, el) => {
+    const t = M.trains.find(x => x.id === el.dataset.train);
+    if (!t) return;
+    APP.tempTrain = t; APP.tempStation = t.rows.length - 1; renderTemp();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  /* ---- 剩余里程 ---- */
+  on("#presetSel", "change", (e, el) => {
+    APP.preset = +el.value;
+    const p = PRESETS[APP.preset];
+    APP.v = p.state.v; APP.load = p.state.load; APP.tamb = p.state.tamb; APP.dust = p.state.dust;
+    renderRul();
+  });
+  on("#vRange", "input", (e, el) => { APP.v = +el.value; renderRul(); });
+  on("#mRange", "input", (e, el) => { APP.load = +el.value; renderRul(); });
+  on("#tRange", "input", (e, el) => { APP.tamb = +el.value; renderRul(); });
+  on("#dRange", "input", (e, el) => { APP.dust = +el.value; renderRul(); });
+  on("#vLimSel", "change", (e, el) => { APP.vLim = +el.value; renderRul(); });
+  on("#greySwitch", "click", (e, el) => { APP.grey = !APP.grey; el.classList.toggle("on", APP.grey); renderRul(); });
+
+  /* ---- 窗口尺寸变化 ---- */
+  let rt = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(rt);
+    rt = setTimeout(() => {
+      if (APP.page === "temp") renderTemp();
+      if (APP.page === "rul") renderRul();
+      if (APP.page === "data") renderData();
+    }, 160);
+  });
+  window.addEventListener("hashchange", () => {
+    const p = location.hash.replace("#", "");
+    if (p && UI[p] && p !== APP.page) go(p);
+  });
+}
+
+/* ---------------- 启动 ---------------- */
+function boot() {
+  q1("#foot-left").textContent = `数据源：${M.meta.provenance.join(" · ")}`;
+  bindGlobal();
+  // 支持 #page / #temp?train=CR402 / #rul?preset=3 形式的深链
+  const raw = location.hash.replace("#", "");
+  const [page, qs] = raw.split("?");
+  const params = new URLSearchParams(qs || "");
+  if (params.get("train")) {
+    const t = M.trains.find(x => x.id === params.get("train"));
+    if (t) APP.tempTrain = t;
+  }
+  if (params.get("preset") != null && !isNaN(+params.get("preset"))) {
+    const i = clamp(+params.get("preset"), 0, PRESETS.length - 1);
+    APP.preset = i;
+    APP.v = PRESETS[i].state.v; APP.load = PRESETS[i].state.load;
+    APP.tamb = PRESETS[i].state.tamb; APP.dust = PRESETS[i].state.dust;
+  }
+  // 预置一台"轴温异常"车，进入轴温页就有内容
+  APP.tempTrain = APP.tempTrain || M.trains.find(t => t.kind === "hot") || M.trains[0];
+  APP.tempStation = APP.tempStation ?? APP.tempTrain.rows.length - 1;
+  go(UI[page] ? page : "home");
+}
+document.addEventListener("DOMContentLoaded", boot);
+
+
+
+
+
+
+
+
+
+
+</script>
+</body>
+</html>
